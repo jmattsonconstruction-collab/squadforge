@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101113'/%3E%3Cpath d='M16 4 28 12 25 25 7 25 4 12Z M16 4 10 19 22 19 16 4 M4 12 10 19 7 25 M28 12 22 19 25 25 M10 19 16 28 22 19' fill='none' stroke='%23d8aa56' stroke-width='1.5'/%3E%3C/svg%3E">
+  <title>Squadforge · DMosTavern</title>
+  <meta name="description" content="Squadforge: build a squad, spend your points wisely and fight tactical d20 skirmishes against a rival squad.">
+  <link vite-ignore rel="stylesheet" href="/.sfs/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <style>
+
+    :root {
+      color-scheme: light dark;
+      --bg: #f2e6cc;
+      --surface: #fdf8ec;
+      --surface-2: #eadfc2;
+      --ink: #2e2113;
+      --muted: #7a6549;
+      --line: #cbb489;
+      --accent: #b4532a;
+      --accent-strong: #8a3a1c;
+      --friendly: #2f7a63;
+      --friendly-soft: #d9e8d3;
+      --enemy: #b4532a;
+      --enemy-soft: #f3d9c2;
+      --gold: #9c7414;
+      --grid: #e9d9b0;
+      --grid-dark: #dbc48f;
+      --board-frame: #a0804d;
+      --board-frame-dark: #6f5630;
+      --shadow: 0 12px 30px rgba(96, 70, 32, .16);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c150d;
+        --surface: #2a2013;
+        --surface-2: #3a2d1a;
+        --ink: #f7ead0;
+        --muted: #c4ab85;
+        --line: #5e4a2e;
+        --accent: #e08a5a;
+        --accent-strong: #f0a173;
+        --friendly: #6ec2a5;
+        --friendly-soft: #23362b;
+        --enemy: #e08a5a;
+        --enemy-soft: #4a2c1e;
+        --gold: #e0b85a;
+        --grid: #322619;
+        --grid-dark: #41321f;
+        --board-frame: #7a5f36;
+        --board-frame-dark: #4a3820;
+        --shadow: 0 16px 36px rgba(0, 0, 0, .38);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--bg); }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background:
+        linear-gradient(rgba(146, 110, 58, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(146, 110, 58, .07) 1px, transparent 1px),
+        radial-gradient(ellipse 90% 55% at 50% -10%, rgba(212, 164, 74, .16), transparent 70%),
+        var(--bg);
+      background-size: 28px 28px, 28px 28px, auto, auto;
+      font-family: "IBM Plex Sans", sans-serif;
+    }
+    button, select, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--gold) 72%, transparent); outline-offset: 2px; }
+    .app { width: min(1180px, 100%); margin: 0 auto; padding: clamp(16px, 3vw, 32px); }
+    .hidden { display: none !important; }
+    .kicker { margin: 0 0 6px; color: var(--accent); font-family: "IBM Plex Mono", monospace; font-size: .73rem; font-weight: 600; letter-spacing: .06em; }
+    h1, h2, h3 { font-family: "Barlow Condensed", sans-serif; margin: 0; line-height: .96; }
+    h1 { max-width: 780px; font-size: clamp(2.6rem, 7vw, 5.4rem); text-transform: uppercase; letter-spacing: -.035em; }
+    h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); text-transform: uppercase; letter-spacing: -.02em; }
+    h3 { font-size: 1.35rem; text-transform: uppercase; }
+    p { line-height: 1.55; }
+
+    .intro { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; align-items: end; margin-bottom: 28px; }
+    .intro-copy { margin: 14px 0 0; max-width: 680px; color: var(--muted); font-size: 1.05rem; }
+    .budget-box { background: var(--ink); color: var(--bg); padding: 17px 18px; box-shadow: var(--shadow); }
+    .budget-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .budget-line strong { font: 800 2.4rem/1 "Barlow Condensed", sans-serif; }
+    .budget-track { height: 5px; margin-top: 12px; background: color-mix(in srgb, var(--bg) 24%, transparent); }
+    .budget-track > i { display: block; width: 0; height: 100%; background: var(--gold); transition: width .2s ease; }
+    .budget-note { margin: 8px 0 0; opacity: .74; font-size: .75rem; font-family: "IBM Plex Mono", monospace; }
+    .budget-team { margin-top: 13px; }
+    .budget-team .budget-line strong { font-size: 1.75rem; }
+    .budget-team .budget-line span { font: 600 .68rem "IBM Plex Mono", monospace; letter-spacing: .05em; }
+    .budget-team .budget-track { margin-top: 6px; }
+    .roster-stack { display: grid; gap: 20px; align-content: start; }
+    .panel-actions { padding: 0 10px 10px; }
+    .panel-actions .secondary { width: 100%; }
+    .side-toggle { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); background: var(--surface-2); }
+    .side-btn { min-height: 42px; border: 0; padding: 8px 6px; cursor: pointer; background: transparent; font: 700 .72rem "IBM Plex Mono", monospace; letter-spacing: .03em; }
+    .side-btn + .side-btn { border-left: 1px solid var(--line); }
+    .side-btn.active[data-forge-team="player"] { background: var(--friendly); color: #fff; }
+    .side-btn.active[data-forge-team="enemy"] { background: var(--enemy); color: #fff; }
+
+    .builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+    .panel-head { padding: 18px 20px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 52%, transparent), transparent); display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .count-chip { white-space: nowrap; font: 600 .72rem "IBM Plex Mono", monospace; color: var(--muted); }
+    .unit-list { padding: 10px; display: grid; gap: 8px; }
+    .unit-card { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 10px; background: var(--surface-2); border: 1px solid transparent; }
+    .unit-portrait { width: 64px; height: 64px; border: 1px solid var(--line); overflow: hidden; background: var(--surface); flex: none; }
+    .unit-portrait svg, .face-art svg, .inspect-avatar svg, .unit-token svg { width: 100%; height: 100%; display: block; }
+    .unit-number { display: none; }
+    .unit-card strong { display: block; }
+    .unit-card small { color: var(--muted); font-size: .77rem; }
+    .remove-btn, .icon-btn { border: 0; background: transparent; cursor: pointer; color: var(--muted); padding: 7px; }
+    .remove-btn:hover { color: var(--accent); }
+    .empty-roster { padding: 28px 20px; color: var(--muted); text-align: center; border: 1px dashed var(--line); }
+
+    .forge { padding: 18px; position: sticky; top: 16px; }
+    .forge h2 { margin-bottom: 6px; }
+    .forge > p { margin: 0 0 16px; color: var(--muted); font-size: .88rem; }
+    .field { margin-top: 13px; }
+    .forge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .forge-grid .field-wide { grid-column: 1 / -1; }
+    .face-preview { display: grid; grid-template-columns: 68px 1fr; gap: 10px; align-items: center; margin-top: 10px; padding: 8px; background: var(--surface-2); border: 1px solid var(--line); }
+    .face-art { width: 68px; height: 68px; border: 1px solid var(--line); overflow: hidden; background: var(--surface); flex: none; }
+    .face-preview b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 1.15rem; text-transform: uppercase; }
+    .face-preview small, .mod-note { color: var(--muted); font: .67rem/1.45 "IBM Plex Mono", monospace; }
+    .field label { display: block; margin-bottom: 5px; font: 600 .68rem "IBM Plex Mono", monospace; color: var(--muted); }
+    select { width: 100%; padding: 11px 34px 11px 11px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 0; }
+    .cost-breakdown { margin: 17px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 11px 0; font: .74rem/1.8 "IBM Plex Mono", monospace; }
+    .cost-row { display: flex; justify-content: space-between; gap: 8px; }
+    .cost-row.total { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); font-weight: 700; color: var(--accent); }
+    .primary, .secondary { min-height: 45px; border: 0; padding: 11px 16px; cursor: pointer; font-weight: 700; }
+    .primary { width: 100%; color: #fff8ed; background: var(--accent); box-shadow: 3px 3px 0 var(--accent-strong); }
+    .primary:hover { background: var(--accent-strong); }
+    .primary:disabled { cursor: not-allowed; opacity: .42; box-shadow: none; }
+    .secondary { background: var(--surface-2); border: 1px solid var(--line); }
+    .launch-row { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .launch-row .primary { max-width: 270px; }
+    .rules-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 24px; border: 1px solid var(--line); background: var(--line); }
+    .rule { padding: 14px; background: var(--surface); }
+    .rule b { display: block; margin-bottom: 3px; font-family: "Barlow Condensed", sans-serif; text-transform: uppercase; font-size: 1.1rem; }
+    .rule span { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+
+    /* Battlefield */
+    .battle-shell { min-height: calc(100vh - 30px); }
+    .battle-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 20px; margin-bottom: 16px; }
+    .battle-top h1 { font-size: clamp(2.2rem, 6vw, 4rem); }
+    .battle-top p { margin: 8px 0 0; color: var(--muted); font-family: "IBM Plex Mono", monospace; font-size: .78rem; }
+    .battle-layout { display: grid; grid-template-columns: 188px minmax(340px, 1fr) 242px; gap: 14px; align-items: start; }
+    .initiative { padding: 12px; }
+    .initiative h3, .intel h3 { padding: 4px 4px 10px; }
+    .turn-order { display: grid; gap: 6px; }
+    .turn-chip { display: grid; grid-template-columns: 25px 1fr auto; align-items: center; gap: 7px; padding: 7px; background: var(--surface-2); border-left: 3px solid transparent; font-size: .72rem; }
+    .turn-chip.active { border-left-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface)); }
+    .turn-chip.dead { opacity: .35; text-decoration: line-through; }
+    .turn-team { width: 10px; height: 10px; border-radius: 50%; background: var(--friendly); }
+    .turn-team.enemy { background: var(--enemy); }
+    .turn-init { font: 600 .68rem "IBM Plex Mono", monospace; }
+
+    .board-wrap { position: relative; width: 100%; max-width: 700px; margin: 0 auto; padding: 10px; background: linear-gradient(145deg, color-mix(in srgb, var(--surface-2) 86%, var(--gold) 14%), var(--surface-2)); border: 1px solid var(--line); box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.35); }
+    .board-frame { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; }
+    .row-labels { display: grid; grid-template-rows: repeat(26, 1fr); padding: 5px 0; font: 600 .56rem "IBM Plex Mono", monospace; color: var(--board-frame-dark); text-transform: uppercase; }
+    .row-labels span { display: flex; align-items: center; justify-content: center; }
+    .board { aspect-ratio: 1; display: grid; grid-template-columns: repeat(26, 1fr); grid-template-rows: repeat(26, 1fr); border: 6px solid var(--board-frame); outline: 2px solid var(--board-frame-dark); outline-offset: -2px; background: var(--grid); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--board-frame-dark) 45%, transparent), inset 0 0 42px rgba(122, 84, 32, .14), 0 10px 28px rgba(84, 58, 22, .22); user-select: none; }
+    .tile { position: relative; min-width: 0; border: 0; border-right: 1px solid color-mix(in srgb, var(--board-frame) 42%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--board-frame) 42%, transparent); background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.16) 0 18%, transparent 46%), var(--grid); padding: 0; cursor: default; }
+    .tile.dark { background: radial-gradient(circle at 68% 64%, rgba(122, 90, 40, .12) 0 24%, transparent 52%), var(--grid-dark); }
+    .tile.obstacle::after { content: ""; position: absolute; inset: 17%; background: repeating-linear-gradient(135deg, #8a6f45 0 3px, rgba(138, 111, 69, .22) 3px 7px); border: 1px solid #8a6f45; opacity: .62; }
+    .tile.reachable { cursor: pointer; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--friendly) 58%, transparent); }
+    .tile.targetable { cursor: crosshair; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--enemy) 72%, transparent); }
+    .tile.selected { box-shadow: inset 0 0 0 3px var(--gold); }
+    .unit-token { position: absolute; inset: 5%; z-index: 2; display: block; border-radius: 50%; color: #fff; background: var(--friendly); border: 2px solid #fff6dc; box-shadow: 0 3px 8px rgba(60, 38, 10, .34); overflow: hidden; }
+    .unit-token.enemy { background: var(--enemy); border-color: #ffe9d6; }
+    .unit-token.current { animation: pulse 1.2s infinite; }
+    .hp-pip { position: absolute; z-index: 3; left: 8%; right: 8%; bottom: 3%; height: 3px; background: #151918; border: 1px solid rgba(255,255,255,.38); }
+    .hp-pip i { display: block; height: 100%; background: #70d18b; }
+    .shield-pip { position: absolute; z-index: 3; left: 8%; right: 8%; top: 3%; height: 3px; background: #151918; border: 1px solid rgba(255,255,255,.38); }
+    .shield-pip i { display: block; height: 100%; background: #76bfe8; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 48%, transparent), 0 3px 8px rgba(0,0,0,.28); } }
+    @media (prefers-reduced-motion: reduce) { .unit-token.current { animation: none; box-shadow: 0 0 0 4px var(--gold); } }
+
+    .intel { padding: 12px; }
+    .active-card { padding: 12px; color: var(--surface); background: var(--ink); }
+    .active-card.enemy-turn { background: var(--accent-strong); }
+    .active-meta { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .active-name { font: 700 1.45rem "Barlow Condensed", sans-serif; text-transform: uppercase; }
+    .active-role { opacity: .72; font: .65rem "IBM Plex Mono", monospace; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 10px; background: color-mix(in srgb, var(--surface) 25%, transparent); }
+    .stat { padding: 7px 4px; text-align: center; background: color-mix(in srgb, var(--ink) 87%, transparent); }
+    .stat b { display: block; font: 700 1.05rem "Barlow Condensed", sans-serif; }
+    .stat span { opacity: .68; font: .57rem "IBM Plex Mono", monospace; }
+    .action-stack { display: grid; gap: 7px; margin-top: 10px; }
+    .action-btn { width: 100%; min-height: 42px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; }
+    .action-btn b { display: block; font-size: .79rem; }
+    .action-btn small { color: var(--muted); font-size: .67rem; }
+    .action-btn.active { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 17%, var(--surface)); }
+    .action-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .bar-row { display: flex; align-items: center; gap: 7px; font: .62rem "IBM Plex Mono", monospace; }
+    .bar-row > span { width: 26px; opacity: .72; letter-spacing: .04em; }
+    .bar-row > b { font-weight: 600; white-space: nowrap; }
+    .bar { flex: 1; height: 7px; background: color-mix(in srgb, currentColor 20%, transparent); }
+    .bar i { display: block; height: 100%; background: #70d18b; transition: width .25s ease; }
+    .bar.guard i { background: #76bfe8; }
+    .ac-bars { display: grid; gap: 5px; margin-top: 10px; }
+    .equip-line { margin-top: 9px; font: .66rem "IBM Plex Mono", monospace; opacity: .85; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 9px; }
+    .chip { font: 600 .57rem "IBM Plex Mono", monospace; letter-spacing: .03em; padding: 3px 6px; border: 1px solid color-mix(in srgb, currentColor 34%, transparent); color: inherit; opacity: .82; }
+    .chip-on { opacity: 1; border-color: var(--gold); }
+    .inspect-label { margin: 14px 0 6px; font: 700 .72rem "IBM Plex Mono", monospace; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+    .inspect-card { padding: 11px; background: var(--surface-2); border: 1px solid var(--line); }
+    .inspect-head { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 9px; }
+    .inspect-avatar { width: 54px; height: 54px; border: 1px solid var(--line); overflow: hidden; background: var(--surface); }
+    .inspect-name { display: block; font: 700 1.25rem/1.05 "Barlow Condensed", sans-serif; text-transform: uppercase; }
+    .inspect-head small { color: var(--muted); font: .64rem "IBM Plex Mono", monospace; }
+    .inspect-card .bar-row { margin-top: 6px; }
+    .inspect-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 10px 0 6px; background: var(--line); border: 1px solid var(--line); }
+    .inspect-stats > div { padding: 6px 2px; text-align: center; background: var(--surface); }
+    .inspect-stats b { display: block; font: 700 1rem "Barlow Condensed", sans-serif; }
+    .inspect-stats span { color: var(--muted); font: .54rem "IBM Plex Mono", monospace; }
+    .detail-line { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); font: .67rem "IBM Plex Mono", monospace; }
+    .detail-line span { color: var(--muted); }
+    .detail-line b { font-weight: 600; text-align: right; }
+    .detail-line:last-of-type { border-bottom: 0; }
+    .tile.inspected { box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 4px var(--ink); }
+    .turn-chip { cursor: pointer; }
+    .turn-chip.sel { box-shadow: inset 0 0 0 2px var(--gold); }
+    .log { margin-top: 10px; height: 150px; overflow-y: auto; padding: 9px; background: var(--surface-2); border: 1px solid var(--line); font: .68rem/1.45 "IBM Plex Mono", monospace; }
+    .log p { margin: 0 0 7px; }
+    .log .good { color: var(--friendly); }
+    .log .bad { color: var(--accent); }
+    .log .system { color: var(--gold); }
+    .status-bar { margin-top: 10px; display: none; }
+
+    .auto-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 12px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow); }
+    .auto-label { margin-right: auto; font: 700 .7rem "IBM Plex Mono", monospace; letter-spacing: .07em; }
+    .auto-btn { min-height: 36px; padding: 6px 13px; cursor: pointer; font-weight: 700; font-size: .8rem; color: var(--bg); background: transparent; border: 1px solid color-mix(in srgb, var(--bg) 45%, transparent); }
+    .auto-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .records { margin-top: 20px; }
+    .record-list { padding: 10px; display: grid; gap: 8px; }
+    .record-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; background: var(--surface-2); }
+    .record-row strong { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 1.15rem; text-transform: uppercase; }
+    .record-row small { color: var(--muted); font-size: .74rem; }
+    .record-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mini { min-height: 34px; padding: 6px 11px; font-size: .78rem; }
+    .records-note { margin: 0; padding: 0 20px 16px; color: var(--muted); font: .68rem "IBM Plex Mono", monospace; }
+    .log-card { width: min(640px, 100%); text-align: left; }
+    .log-card h2 { font-size: 2.3rem; }
+    .transcript { margin-top: 14px; max-height: 46vh; overflow-y: auto; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); font: .7rem/1.55 "IBM Plex Mono", monospace; }
+    .transcript p { margin: 0 0 6px; }
+    .transcript .good { color: var(--friendly); }
+    .transcript .bad { color: var(--accent); }
+    .transcript .system { color: var(--gold); }
+    @media (max-width: 640px) { .record-row { grid-template-columns: 1fr; } .auto-label { width: 100%; margin-right: 0; } }
+
+    .modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: rgba(10, 13, 12, .76); }
+    .modal-card { width: min(460px, 100%); padding: 28px; background: var(--surface); border-top: 7px solid var(--gold); box-shadow: 0 24px 70px rgba(0,0,0,.35); text-align: center; }
+    .modal-card h2 { font-size: 3.1rem; }
+    .modal-card p { color: var(--muted); }
+    .modal-actions { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }
+    .modal-actions .primary { width: auto; }
+
+    @media (max-width: 900px) {
+      .builder-layout { grid-template-columns: 1fr; }
+      .forge { position: static; }
+      .battle-layout { grid-template-columns: minmax(0, 1fr) 220px; }
+      .initiative { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; overflow: hidden; }
+      .initiative h3 { padding: 0; }
+      .turn-order { display: flex; overflow: hidden; }
+      .turn-chip { flex: 0 0 110px; }
+    }
+
+    @media (max-width: 640px) {
+      .app { padding: 14px 10px calc(14px + env(safe-area-inset-bottom)); }
+      .intro { grid-template-columns: 1fr; gap: 18px; }
+      .intro h1 { font-size: clamp(2.7rem, 14vw, 4.4rem); }
+      .budget-box { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; }
+      .budget-box > span, .budget-note { grid-column: 1 / -1; }
+      .budget-team { margin-top: 9px; }
+      .roster-stack { gap: 12px; }
+      .builder-layout { gap: 12px; }
+      .panel-head, .forge { padding: 14px; }
+      .launch-row { position: sticky; bottom: 8px; z-index: 5; padding: 8px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); }
+      .launch-row .primary { max-width: none; }
+      .rules-strip { grid-template-columns: 1fr; }
+      .battle-top { grid-template-columns: 1fr auto; margin-bottom: 10px; }
+      .battle-top h1 { font-size: 2.25rem; }
+      .battle-top p { display: none; }
+      .battle-layout { display: flex; flex-direction: column; gap: 8px; }
+      .initiative { width: 100%; padding: 8px; display: block; overflow: visible; }
+      .initiative h3 { font-size: 1rem; margin-bottom: 6px; }
+      .turn-order { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+      .turn-chip { min-width: 0; padding: 5px; grid-template-columns: 18px minmax(0, 1fr); }
+      .turn-chip .turn-init { display: none; }
+      .board-wrap { width: 100%; padding: 6px; }
+      .board { border-width: 4px; }
+      .row-labels { padding: 3px 0; font-size: .48rem; }
+      .unit-token { inset: 3%; border-width: 1px; font-size: .44rem; }
+      .hp-pip, .shield-pip { left: 5%; right: 5%; height: 2px; }
+      .forge-grid { grid-template-columns: 1fr; }
+      .forge-grid .field-wide { grid-column: auto; }
+      .unit-card { grid-template-columns: 54px minmax(0,1fr) auto; }
+      .unit-portrait { width: 54px; height: 54px; }
+      .intel { width: 100%; padding: 9px; display: grid; grid-template-columns: 1fr; }
+      .intel > h3 { display: none; }
+      .active-card { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; padding: 9px 11px; }
+      .stat-grid { margin: 0; min-width: 155px; }
+      .action-stack { grid-template-columns: repeat(3, 1fr); }
+      .action-btn { text-align: center; padding: 7px 4px; }
+      .action-btn small { display: none; }
+      .log { height: 90px; }
+      .status-bar { display: block; font: .68rem "IBM Plex Mono", monospace; color: var(--muted); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="builderScreen">
+      <div class="intro">
+        <div>
+          <p class="kicker"><a href="/" style="color:inherit;text-decoration:none;border-bottom:1px solid currentColor">DMOSTAVERN</a> // TACTICAL D20 // FIELD ASSEMBLY</p>
+          <h1>Forge a squad. Spend every point wisely.</h1>
+          <p class="intro-copy">Build two 2–5 soldier squads, each under its own 100 SP budget. Twelve ancestries from goblin to ogre, eleven armors, sixteen weapons—power is priced, not banned, so an ogre in phase weave is legal if you can pay for it. Every recruit is drawn from those parts into a unique portrait. Command Team A yourself across a 26×26 colosseum floor, rows A to Z — or fill Team B in the forge as well, and Auto-battle hands both squads you picked to the AI while you watch. Every battle is written into the records below.</p>
+        </div>
+        <aside class="budget-box" aria-live="polite">
+          <span>Squad budgets</span>
+          <div class="budget-team">
+            <div class="budget-line"><strong id="budgetUsedA">0</strong><span>TEAM A / 100 SP</span></div>
+            <div class="budget-track"><i id="budgetFillA"></i></div>
+          </div>
+          <div class="budget-team">
+            <div class="budget-line"><strong id="budgetUsedB">0</strong><span>TEAM B / 100 SP</span></div>
+            <div class="budget-track"><i id="budgetFillB"></i></div>
+          </div>
+          <p class="budget-note" id="budgetNote">Add 2–5 units to each side for Auto-battle.</p>
+        </aside>
+      </div>
+
+      <div class="builder-layout">
+        <div class="roster-stack">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Team A — Your fireteam</h2>
+              <span class="count-chip" id="unitCount">0 / 5 UNITS</span>
+            </div>
+            <div class="unit-list" id="unitList">
+              <div class="empty-roster">No boots on the field yet. Configure a recruit and add them to Team A.</div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Team B — Opponents</h2>
+              <span class="count-chip" id="rivalCount">0 / 5 UNITS</span>
+            </div>
+            <div class="unit-list" id="rivalList">
+              <div class="empty-roster">No opponents picked yet. Switch the forge to Team B and add the fighters the second AI will command.</div>
+            </div>
+            <div class="panel-actions">
+              <button class="secondary" id="quickBuildRivalBtn">Quick build Team B</button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="panel forge">
+          <p class="kicker">LOADOUT FORGE</p>
+          <h2>New recruit</h2>
+          <p>Every choice changes cost and battlefield role.</p>
+          <div class="field">
+            <label>ADD RECRUITS TO</label>
+            <div class="side-toggle" role="group" aria-label="Choose which squad the forge adds recruits to">
+              <button type="button" class="side-btn active" id="forgeTeamABtn" data-forge-team="player">Team A</button>
+              <button type="button" class="side-btn" id="forgeTeamBBtn" data-forge-team="enemy">Team B</button>
+            </div>
+          </div>
+          <div class="forge-grid">
+            <div class="field">
+              <label for="raceSelect">ANCESTRY</label>
+              <select id="raceSelect">
+                <option value="human">Human · Adaptable · 0 SP</option>
+                <option value="elf">Elf · DEX +2, Move +1 · 2 SP</option>
+                <option value="dwarf">Dwarf · HP +5, Move −1 · 2 SP</option>
+                <option value="orc">Orc · HP +4, ATK +1 · 2 SP</option>
+                <option value="halfling">Halfling · DEX +2, AC +1 · 2 SP</option>
+                <option value="gnome">Gnome · DEX +1, ranged +1 · 2 SP</option>
+                <option value="goblin">Goblin · DEX +3, Move +1 · 2 SP</option>
+                <option value="drow">Drow · DEX +2, ATK +1 · 4 SP</option>
+                <option value="gnoll">Gnoll · HP +6, ATK +1 · 4 SP</option>
+                <option value="dragonborn">Dragonborn · HP +4, AC +1, ATK +1 · 5 SP</option>
+                <option value="halfgiant">Half-Giant · HP +10, ATK +2 · 6 SP</option>
+                <option value="ogre">Ogre · HP +14, ATK +2, AC +1 · 8 SP</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="classSelect">CLASS</label>
+              <select id="classSelect">
+                <option value="fighter">Fighter · HP +4, ATK +1 · 4 SP</option>
+                <option value="ranger">Ranger · Move +1, Range +1 · 4 SP</option>
+                <option value="rogue">Rogue · DEX +2, ATK +1 · 4 SP</option>
+                <option value="cleric">Cleric · HP +2, stronger heals · 5 SP</option>
+                <option value="guardian">Guardian · AC +1, Shield +2 · 5 SP</option>
+                <option value="artificer">Artificer · ATK +1, Shield +1 · 5 SP</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="armorSelect">ARMOR</label>
+              <select id="armorSelect">
+                <option value="cloth">Battle cloth · 1 SP · AC 11</option>
+                <option value="gambeson">Padded gambeson · 2 SP · AC 12</option>
+                <option value="leather">Leather rig · 3 SP · AC 13</option>
+                <option value="hide">Hide cuirass · 4 SP · AC 14</option>
+                <option value="scale">Scale coat · 5 SP · AC 15</option>
+                <option value="chain" selected>Chain harness · 6 SP · AC 16</option>
+                <option value="breastplate">Breastplate · 8 SP · AC 17</option>
+                <option value="plate">Plate armor · 10 SP · AC 18</option>
+                <option value="dragonscale">Dragonscale mail · 12 SP · AC 19</option>
+                <option value="exo">Runic exosuit · 14 SP · AC 19</option>
+                <option value="phaseweave">Phase weave · 16 SP · AC 20</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="shieldSelect">SHIELD</label>
+              <select id="shieldSelect">
+                <option value="none">No shield · 0 SP</option>
+                <option value="buckler">Buckler · AC +1, Guard 3 · 2 SP</option>
+                <option value="round">Round shield · AC +1, Guard 5 · 3 SP</option>
+                <option value="kite">Kite shield · AC +2, Guard 6 · 4 SP</option>
+                <option value="tower">Tower shield · AC +3, Guard 9 · 7 SP</option>
+                <option value="aegis">Aegis field · AC +2, Guard 12 · 9 SP</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="weaponSelect">WEAPON</label>
+              <select id="weaponSelect">
+                <option value="dagger">Dagger · 2 SP · 1d6</option>
+                <option value="rapier">Rapier · 3 SP · 1d8, accurate</option>
+                <option value="sword">Longsword · 3 SP · 1d8</option>
+                <option value="handcrossbow">Hand crossbow · 3 SP · 1d6, range 5</option>
+                <option value="mace">War mace · 4 SP · 1d8, accurate</option>
+                <option value="spear">Shock spear · 4 SP · 1d8, reach 2</option>
+                <option value="axe">Great axe · 5 SP · 1d12</option>
+                <option value="warhammer">Warhammer · 5 SP · 1d10</option>
+                <option value="bow" selected>War bow · 4 SP · 1d8, range 6</option>
+                <option value="longbow">Longbow · 5 SP · 1d8, range 8</option>
+                <option value="crossbow">Heavy crossbow · 6 SP · 1d10, range 7</option>
+                <option value="halberd">Halberd · 6 SP · 1d10, reach 2</option>
+                <option value="carbine">Pulse carbine · 6 SP · 1d8, range 7</option>
+                <option value="rifle">Arc rifle · 7 SP · 1d10, range 8</option>
+                <option value="scattergun">Scattergun · 8 SP · 2d6, range 4</option>
+                <option value="lobber">Grenade lobber · 9 SP · 2d8, range 5</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="kitSelect">FIELD KIT</label>
+              <select id="kitSelect">
+                <option value="none">No kit · 0 SP</option>
+                <option value="medkit" selected>Field medkit · 4 SP</option>
+                <option value="ward">Ward projector · 4 SP</option>
+                <option value="arc">Arc charge · 5 SP</option>
+                <option value="stim">Combat stimulants · 4 SP</option>
+                <option value="shieldcell">Shield cell · 4 SP</option>
+                <option value="smoke">Smoke charge · 3 SP</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="faceSelect">RECRUIT FACE</label>
+              <select id="faceSelect"></select>
+              <div class="face-preview"><div class="face-art" id="facePreview" role="img" aria-label="Drawn portrait of the configured recruit"></div><div><b id="faceCallsign">Viper</b><small>Drawn portrait — built live from ancestry, class, armor, shield, and weapon. Each fighter on either side uses a unique face.</small></div></div>
+            </div>
+          </div>
+          <div class="cost-breakdown" id="costBreakdown"></div>
+          <button class="primary" id="addUnitBtn">Add recruit</button>
+        </aside>
+      </div>
+
+      <div class="launch-row">
+        <button class="primary" id="deployBtn" disabled>Deploy squad</button>
+        <button class="secondary" id="autoDeployBtn" disabled>Auto-battle · AI vs AI</button>
+        <button class="secondary" id="quickBuildBtn">Quick build</button>
+      </div>
+
+      <div class="rules-strip">
+        <div class="rule"><b>Initiative</b><span>Each unit rolls d20 + DEX. Turns resolve from highest to lowest.</span></div>
+        <div class="rule"><b>Attack</b><span>Roll d20 + attack bonus against Armor Class. On a hit, roll weapon damage.</span></div>
+        <div class="rule"><b>Defense</b><span>Shields absorb damage before HP. Move once, act once, and drop every enemy to 0 HP.</span></div>
+      </div>
+
+      <section class="panel records">
+        <div class="panel-head">
+          <h2>Battle records</h2>
+          <span class="count-chip" id="recordCount">0 SAVED</span>
+        </div>
+        <div class="record-list" id="recordList"></div>
+        <p class="records-note">Records are kept for this session — download any battle to keep its kill log as a text file.</p>
+      </section>
+    </section>
+
+    <section id="battleScreen" class="battle-shell hidden">
+      <div class="battle-top">
+        <div>
+          <p class="kicker">SKIRMISH // THE COLOSSEUM</p>
+          <h1 id="roundTitle">Round 1</h1>
+          <p id="turnHint">Awaiting initiative…</p>
+        </div>
+        <button class="secondary" id="retreatBtn">Retreat</button>
+      </div>
+
+      <div class="auto-bar hidden" id="autoBar">
+        <span class="auto-label">AUTO BATTLE — AI COMMANDS BOTH SQUADS</span>
+        <button class="auto-btn" id="autoPauseBtn">Pause</button>
+        <button class="auto-btn" id="autoSpeedBtn">Speed 1×</button>
+        <button class="auto-btn" id="autoSkipBtn">Skip to result</button>
+      </div>
+
+      <div class="battle-layout">
+        <aside class="panel initiative">
+          <h3>Initiative</h3>
+          <div class="turn-order" id="turnOrder"></div>
+        </aside>
+
+        <div class="board-wrap">
+          <div class="board-frame">
+            <div class="row-labels" id="rowLabels" aria-hidden="true"></div>
+            <div class="board" id="board" role="grid" aria-label="Twenty-six by twenty-six colosseum battlefield, rows labeled A to Z"></div>
+          </div>
+          <div class="status-bar" id="mobileStatus"></div>
+        </div>
+
+        <aside class="panel intel">
+          <h3>Field command</h3>
+          <div class="active-card" id="activeCard"></div>
+          <div class="action-stack">
+            <button class="action-btn" id="attackBtn"><b>Weapon attack</b><small>Tap an enemy in range</small></button>
+            <button class="action-btn" id="kitBtn"><b>Use field kit</b><small id="kitHelp">One use per battle</small></button>
+            <button class="action-btn" id="endTurnBtn"><b>End turn</b><small>Yield remaining actions</small></button>
+          </div>
+          <p class="inspect-label">Unit intel — tap any soldier</p>
+          <div class="inspect-card" id="inspectCard"></div>
+          <div class="log" id="combatLog" aria-live="polite"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card">
+      <p class="kicker">AFTER-ACTION REPORT</p>
+      <h2 id="resultTitle">Victory</h2>
+      <p id="resultText"></p>
+      <div class="modal-actions">
+        <button class="primary" id="rematchBtn">Rematch</button>
+        <button class="secondary" id="rebuildBtn">Rebuild squad</button>
+        <button class="secondary" id="viewLogBtn">View battle log</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="logModal" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+    <div class="modal-card log-card">
+      <p class="kicker">BATTLE LOG</p>
+      <h2 id="logTitle">Battle 1</h2>
+      <p id="logMeta"></p>
+      <div class="transcript" id="logBody"></div>
+      <div class="modal-actions">
+        <button class="primary" id="logDownloadBtn">Download .txt</button>
+        <button class="secondary" id="logCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BOARD_SIZE = 26;
+    const ROW_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const BASE_COST = 8;
+    /* Light drawn characters: flat SVG portraits assembled from parts.
+       Ancestry shapes the head/body, class adds gear, armor/shield/weapon are drawn on. */
+    const SKIN_TONES = ['#f4d3ae','#eec39b','#e0aa7c','#c98a5a','#9c6642','#7a4b2a','#5d3a22'];
+    const FACES = [
+      {name:'Viper',skin:1,hair:'#2e2a26',style:'mohawk'},{name:'Rook',skin:5,hair:'#17171a',style:'buzz'},
+      {name:'Kestrel',skin:0,hair:'#b3542e',style:'long'},{name:'Atlas',skin:3,hair:'#3a2c20',style:'short'},
+      {name:'Ember',skin:4,hair:'#d98a2b',style:'bun'},{name:'Cipher',skin:1,hair:'#cfc9bd',style:'long'},
+      {name:'Nomad',skin:4,hair:'#241d16',style:'topknot'},{name:'Mender',skin:2,hair:'#5a3a1e',style:'short'},
+      {name:'Warden',skin:6,hair:'#101010',style:'buzz'},{name:'Ghost',skin:0,hair:'#e8e2d6',style:'mohawk'},
+      {name:'Relay',skin:3,hair:'#7a2e22',style:'long'},{name:'Hammer',skin:5,hair:'#2e2a26',style:'bald'}
+    ];
+    const ARMOR_ART = { cloth:{main:'#8a7f6a',dark:'#6b6152'}, leather:{main:'#7a5230',dark:'#5d3d22'}, scale:{main:'#4f6f6a',dark:'#38524e'}, chain:{main:'#8d9299',dark:'#666b72'}, plate:{main:'#b9c0c7',dark:'#8b939b'}, exo:{main:'#3c4148',dark:'#282b30'}, gambeson:{main:'#a08b62',dark:'#7d6c4a'}, hide:{main:'#6e5136',dark:'#523c26'}, breastplate:{main:'#c3c9cf',dark:'#969da5'}, dragonscale:{main:'#7a4a3a',dark:'#5a3527'}, phaseweave:{main:'#4a5a74',dark:'#35435a'} };
+    const CLASS_ACCENT = { fighter:'#a8432e', ranger:'#4a7a3f', rogue:'#5a4a7a', cleric:'#c9a227', guardian:'#3f6d8e', artificer:'#b06a28' };
+    function fighterSpec(u){ return { race:u.race, classId:u.classId, armor:u.armor, shield:u.shieldType||u.shield||'none', weapon:u.weapon, face:u.face, team:u.team }; }
+    function characterSVG(spec){
+      const f = FACES[spec.face] || FACES[0];
+      const race = spec.race || 'human', cls = spec.classId || 'fighter';
+      let skin = SKIN_TONES[f.skin] || SKIN_TONES[1];
+      if (race === 'orc') skin = '#7d9b58';
+      if (race === 'goblin') skin = '#8aa653';
+      if (race === 'gnoll') skin = '#a9713f';
+      if (race === 'ogre') skin = '#969c72';
+      if (race === 'dragonborn') skin = ['#a03d2d','#b06a28','#3f6d8e','#4a7a3f'][(spec.face || 0) % 4];
+      let hair = f.hair;
+      if (race === 'drow') { skin = '#4c445f'; hair = '#e9e6f2'; }
+      const noHair = race === 'dragonborn' || race === 'gnoll';
+      const eyeFill = race === 'drow' ? '#d94f4f' : '#26221e';
+      const armor = ARMOR_ART[spec.armor] || ARMOR_ART.chain, accent = CLASS_ACCENT[cls] || '#888888';
+      const bg = spec.team === 'enemy' ? 'var(--enemy-soft)' : 'var(--friendly-soft)';
+      let rx = 20, ry = 22; const cy = 54;
+      if (race === 'dwarf') { rx = 22; ry = 20; }
+      if (race === 'halfling') { rx = 17; ry = 18; }
+      if (race === 'elf') { rx = 18; ry = 22; }
+      if (race === 'gnome') { rx = 19; ry = 21; }
+      if (race === 'goblin') { rx = 17; ry = 19; }
+      if (race === 'drow') { rx = 19; ry = 22; }
+      if (race === 'gnoll') { rx = 21; ry = 23; }
+      if (race === 'dragonborn') { rx = 20; ry = 23; }
+      if (race === 'halfgiant') { rx = 24; ry = 25; }
+      if (race === 'ogre') { rx = 26; ry = 25; }
+      const top = cy - ry, chin = cy + ry, steel = '#c7ced4', steelD = '#7c848d', wood = '#6e4f30';
+      let s = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="56" r="41" fill="#ffffff" opacity=".16"/>`;
+      if (f.style === 'long' && !noHair) s += `<path d="M${60-rx-4} 42 h11 v50 c0 5 -11 5 -11 0Z" fill="${hair}"/><path d="M${60+rx-7} 42 h11 v50 c0 5 -11 5 -11 0Z" fill="${hair}"/>`;
+      if (cls === 'rogue' || cls === 'ranger') s += `<path d="M60 12 C36 12 27 38 29 68 L41 68 C39 46 45 28 60 28 C75 28 81 46 79 68 L91 68 C93 38 84 12 60 12Z" fill="${accent}"/>`;
+      const big = race === 'ogre' || race === 'halfgiant';
+      s += `<path d="${big ? 'M4 120 C7 92 34 80 60 80 C86 80 113 92 116 120Z' : 'M14 120 C17 94 36 82 60 82 C84 82 103 94 106 120Z'}" fill="${armor.main}"/>`;
+      s += `<ellipse cx="${big ? 22 : 31}" cy="97" rx="${big ? 16 : 13}" ry="10" fill="${armor.dark}"/><ellipse cx="${big ? 98 : 89}" cy="97" rx="${big ? 16 : 13}" ry="10" fill="${armor.dark}"/>`;
+      s += `<path d="M44 83 L76 83 L60 99Z" fill="${accent}"/>`;
+      s += `<rect x="54" y="68" width="12" height="15" fill="${skin}"/><rect x="54" y="68" width="12" height="15" fill="#000000" opacity=".10"/>`;
+      if (race === 'elf' || race === 'drow') s += `<path d="M${60-rx} 50 L${60-rx-13} 39 L${60-rx+2} 63Z" fill="${skin}"/><path d="M${60+rx} 50 L${60+rx+13} 39 L${60+rx-2} 63Z" fill="${skin}"/>`;
+      if (race === 'halfling') s += `<path d="M${60-rx} 50 L${60-rx-8} 43 L${60-rx+2} 60Z" fill="${skin}"/><path d="M${60+rx} 50 L${60+rx+8} 43 L${60+rx-2} 60Z" fill="${skin}"/>`;
+      if (race === 'goblin') s += `<path d="M${60-rx} 52 L${60-rx-16} 44 L${60-rx+1} 62Z" fill="${skin}"/><path d="M${60+rx} 52 L${60+rx+16} 44 L${60+rx-1} 62Z" fill="${skin}"/>`;
+      if (race === 'gnoll') s += `<path d="M${60-rx*0.72} ${top+6} L${60-rx*0.6} ${top-11} L${60-rx*0.18} ${top+2}Z" fill="${skin}"/><path d="M${60+rx*0.72} ${top+6} L${60+rx*0.6} ${top-11} L${60+rx*0.18} ${top+2}Z" fill="${skin}"/>`;
+      if (race === 'dragonborn') s += `<path d="M${60-rx+2} ${top+7} L${60-rx-9} ${top-8} L${60-rx+9} ${top-1}Z" fill="#e8e0cc"/><path d="M${60+rx-2} ${top+7} L${60+rx+9} ${top-8} L${60+rx-9} ${top-1}Z" fill="#e8e0cc"/>`;
+      s += `<ellipse cx="60" cy="${cy}" rx="${rx}" ry="${ry}" fill="${skin}"/>`;
+      if (race === 'dwarf') s += `<path d="M${60-rx+2} ${cy-2} C${60-rx+2} ${chin+13} ${60-10} ${chin+15} 60 ${chin+15} C${60+10} ${chin+15} ${60+rx-2} ${chin+13} ${60+rx-2} ${cy-2} C${60+rx-9} ${cy+ry*0.52} ${60-rx+9} ${cy+ry*0.52} ${60-rx+2} ${cy-2}Z" fill="${hair}"/>`;
+      const cap = innerY => `M${60-rx-1} ${cy+1} C${60-rx-1} ${top-7} ${60+rx+1} ${top-7} ${60+rx+1} ${cy+1} C${60+rx*0.55} ${innerY} ${60-rx*0.55} ${innerY} ${60-rx-1} ${cy+1}Z`;
+      if (!noHair && (f.style === 'short' || f.style === 'long' || f.style === 'bun')) s += `<path d="${cap(cy-ry*0.30)}" fill="${hair}"/>`;
+      if (!noHair && (f.style === 'buzz' || f.style === 'topknot')) s += `<path d="${cap(cy-ry*0.52)}" fill="${hair}"/>`;
+      if (!noHair && f.style === 'bun') s += `<circle cx="60" cy="${top-6}" r="6.5" fill="${hair}"/>`;
+      if (!noHair && f.style === 'topknot') s += `<circle cx="60" cy="${top-5}" r="5" fill="${hair}"/>`;
+      if (!noHair && f.style === 'mohawk') s += `<path d="M53 ${top-10} C53 ${top-13} 67 ${top-13} 67 ${top-10} L68 ${cy-ry*0.34} C62 ${cy-ry*0.5} 58 ${cy-ry*0.5} 52 ${cy-ry*0.34}Z" fill="${hair}"/>`;
+      if (race === 'gnoll') s += `<path d="M${60-10} ${top+4} l2.5 -10 l4 8 l3.5 -9 l3.5 9 l4 -8 l2.5 10Z" fill="#5d3d22"/>`;
+      if (race === 'dragonborn') s += `<path d="M${60-8} ${top+3} l2.5 -7 l3 6 l3 -6 l3 6 l2.5 -7 l2 8Z" fill="#000000" opacity=".28"/>`;
+      if (race === 'halfling') s += `<circle cx="48" cy="${top-1}" r="5" fill="${hair}"/><circle cx="60" cy="${top-4}" r="5.5" fill="${hair}"/><circle cx="72" cy="${top-1}" r="5" fill="${hair}"/>`;
+      if (cls === 'guardian') s += `<path d="${cap(cy-ry*0.34)}" fill="#9aa2ab" stroke="${steelD}" stroke-width="1.5"/><rect x="58.4" y="${top-8}" width="3.2" height="15" fill="${steelD}"/><rect x="${60-rx-2}" y="${cy-5}" width="${(rx+2)*2}" height="3" fill="${steelD}"/>`;
+      if (cls === 'cleric') s += `<rect x="${60-rx*0.8}" y="${cy-ry*0.55}" width="${rx*1.6}" height="4.5" fill="#c9a227"/><circle cx="60" cy="${cy-ry*0.55+2.2}" r="3.4" fill="#7fb3d5" stroke="#8a6d14" stroke-width="1"/>`;
+      if (cls === 'artificer') s += `<rect x="${60-rx-1}" y="${cy-ry*0.58}" width="${(rx+1)*2}" height="4" fill="#4a3826"/><circle cx="${60-rx*0.38}" cy="${cy-ry*0.58+2}" r="5.6" fill="#bfe3ef" opacity=".9" stroke="#33393f" stroke-width="2"/><circle cx="${60+rx*0.38}" cy="${cy-ry*0.58+2}" r="5.6" fill="#bfe3ef" opacity=".9" stroke="#33393f" stroke-width="2"/>`;
+      if (cls === 'fighter') s += `<rect x="${60-rx}" y="${cy-ry*0.52}" width="${rx*2}" height="4.5" fill="${accent}"/>`;
+      if (race === 'orc' || race === 'ogre') s += `<rect x="${60-rx*0.62}" y="${cy-9}" width="${rx*1.24}" height="3.6" fill="#000000" opacity=".20"/>`;
+      if (race === 'halfgiant') s += `<rect x="${60-rx*0.6}" y="${cy-11}" width="${rx*1.2}" height="3.4" fill="#000000" opacity=".16"/>`;
+      const browFill = (race === 'gnome' || race === 'dwarf') ? hair : '#26221e';
+      s += `<rect x="${60-rx*0.56}" y="${cy-6.5}" width="${rx*0.4}" height="${race==='gnome'||race==='dwarf'?3.8:1.9}" fill="${browFill}"/><rect x="${60+rx*0.16}" y="${cy-6.5}" width="${rx*0.4}" height="${race==='gnome'||race==='dwarf'?3.8:1.9}" fill="${browFill}"/>`;
+      s += `<ellipse cx="${60-rx*0.36}" cy="${cy}" rx="2.3" ry="2.9" fill="${eyeFill}"/><ellipse cx="${60+rx*0.36}" cy="${cy}" rx="2.3" ry="2.9" fill="${eyeFill}"/>`;
+      if (race === 'gnome') s += `<ellipse cx="60" cy="${cy+ry*0.28}" rx="4.6" ry="3.6" fill="${skin}" stroke="#00000026" stroke-width="1"/>`;
+      if (race === 'halfling') s += `<circle cx="${60-rx*0.55}" cy="${cy+ry*0.3}" r="3.4" fill="#e88a6a" opacity=".5"/><circle cx="${60+rx*0.55}" cy="${cy+ry*0.3}" r="3.4" fill="#e88a6a" opacity=".5"/>`;
+      if (race === 'dragonborn') s += `<rect x="${60-rx*0.52}" y="${cy+ry*0.18}" width="${rx*1.04}" height="${ry*0.52}" rx="6" fill="${skin}" stroke="#00000030" stroke-width="1"/><circle cx="${60-4.5}" cy="${cy+ry*0.36}" r="1.5" fill="#00000055"/><circle cx="${60+4.5}" cy="${cy+ry*0.36}" r="1.5" fill="#00000055"/><circle cx="${60-rx*0.58}" cy="${cy+ry*0.02}" r="1.6" fill="#00000030"/><circle cx="${60+rx*0.5}" cy="${cy-ry*0.22}" r="1.4" fill="#00000030"/>`;
+      if (race === 'gnoll') s += `<rect x="${60-rx*0.44}" y="${cy+ry*0.16}" width="${rx*0.88}" height="${ry*0.5}" rx="7" fill="#c09a68"/><ellipse cx="60" cy="${cy+ry*0.3}" rx="5" ry="3.4" fill="#33261a"/><path d="M${60-6} ${cy+ry*0.52} l2 -4.5 l2 4.5Z" fill="#f2ead8"/><circle cx="${60-rx*0.52}" cy="${cy-ry*0.08}" r="1.8" fill="#00000030"/><circle cx="${60+rx*0.44}" cy="${cy+ry*0.04}" r="1.6" fill="#00000030"/><circle cx="${60+rx*0.6}" cy="${cy-ry*0.3}" r="1.4" fill="#00000030"/>`;
+      if (race !== 'dwarf' && race !== 'dragonborn' && race !== 'gnoll') s += `<path d="M${60-5} ${cy+ry*0.52} h10" stroke="#7a4a38" stroke-width="1.8" stroke-linecap="round"/>`;
+      if (race === 'goblin') s += `<path d="M${60-3} ${cy+ry*0.52} l2.5 5 l2.5 -5Z" fill="#f2ead8"/>`;
+      if (race === 'orc' || race === 'ogre') s += `<path d="M${60-9} ${cy+ry*0.52} l2.5 -6.5 l2.5 6.5Z" fill="#f2ead8"/><path d="M${60+4} ${cy+ry*0.52} l2.5 -6.5 l2.5 6.5Z" fill="#f2ead8"/>`;
+      if (cls === 'rogue') s += `<rect x="${60-rx+1}" y="${cy+ry*0.34}" width="${(rx-1)*2}" height="7.5" fill="${accent}" opacity=".92"/>`;
+      if ((spec.face || 0) % 3 === 0) s += `<path d="M${60+rx*0.44} ${cy-9} l4 9" stroke="#000000" stroke-opacity=".22" stroke-width="1.4" stroke-linecap="round"/>`;
+      switch (spec.weapon) {
+        case 'dagger': s += `<polygon points="103,44 107,48 105.5,73 102.5,73 101,48" fill="${steel}" stroke="${steelD}"/><rect x="99" y="73" width="10" height="3.6" fill="${steelD}"/><rect x="102.4" y="76.6" width="3.4" height="8" fill="#3c332a"/>`; break;
+        case 'sword': s += `<polygon points="103,25 107.5,30 106,75 102,75 100.5,30" fill="${steel}" stroke="${steelD}"/><rect x="98" y="75" width="12" height="4" fill="${steelD}"/><rect x="102.2" y="79" width="3.8" height="9" fill="#3c332a"/><circle cx="104" cy="90" r="2.4" fill="${steelD}"/>`; break;
+        case 'mace': s += `<rect x="102.6" y="36" width="3.6" height="47" fill="${wood}"/><circle cx="104.4" cy="29" r="8" fill="${steelD}"/><circle cx="98" cy="23" r="2.2" fill="${steelD}"/><circle cx="110.8" cy="23" r="2.2" fill="${steelD}"/><circle cx="98" cy="35" r="2.2" fill="${steelD}"/><circle cx="110.8" cy="35" r="2.2" fill="${steelD}"/>`; break;
+        case 'spear': s += `<rect x="103" y="16" width="3" height="70" fill="${wood}"/><polygon points="104.5,2 109,16 100,16" fill="${steel}" stroke="${steelD}"/>`; break;
+        case 'axe': s += `<rect x="102.6" y="24" width="3.6" height="60" fill="${wood}"/><path d="M106 28 C119 32 119 46 106 50Z" fill="${steel}" stroke="${steelD}"/>`; break;
+        case 'bow': s += `<path d="M99 20 C115 38 115 68 99 86" fill="none" stroke="${wood}" stroke-width="3.4"/><line x1="99" y1="20" x2="99" y2="86" stroke="#e8e2d2" stroke-width="1.2"/>`; break;
+        case 'crossbow': s += `<rect x="102" y="38" width="4" height="48" fill="${wood}"/><path d="M88 44 C96 53 112 53 120 44" fill="none" stroke="${steelD}" stroke-width="3"/><line x1="88" y1="44" x2="120" y2="44" stroke="#e8e2d2" stroke-width="1"/>`; break;
+        case 'rifle': s += `<rect x="101" y="30" width="5.5" height="44" rx="2" fill="#43484e"/><rect x="102.8" y="14" width="2.6" height="18" fill="${steelD}"/><rect x="99" y="70" width="9" height="7" fill="${wood}"/><circle cx="103.8" cy="48" r="2.4" fill="#76bfe8"/>`; break;
+        case 'scattergun': s += `<rect x="100.4" y="16" width="2.6" height="20" fill="${steelD}"/><rect x="105.2" y="16" width="2.6" height="20" fill="${steelD}"/><rect x="99.5" y="34" width="9" height="38" rx="2" fill="#43484e"/><rect x="98.4" y="52" width="11.2" height="6" fill="${wood}"/>`; break;
+        case 'rapier': s += `<polygon points="103.4,22 105.6,26 105,74 104,74 103.4,26" fill="${steel}" stroke="${steelD}"/><path d="M99 74 a5.5 5.5 0 0 1 11 0" fill="none" stroke="${steelD}" stroke-width="2.2"/><rect x="103.2" y="77" width="2.8" height="8" fill="#3c332a"/>`; break;
+        case 'warhammer': s += `<rect x="102.8" y="30" width="3.4" height="54" fill="${wood}"/><rect x="95" y="20" width="19" height="11" rx="2" fill="${steelD}"/><rect x="111" y="22.5" width="5" height="6" fill="${steel}"/>`; break;
+        case 'halberd': s += `<rect x="103" y="14" width="3" height="74" fill="${wood}"/><polygon points="104.5,0 108,14 101,14" fill="${steel}" stroke="${steelD}"/><path d="M106 16 C118 20 118 34 106 38Z" fill="${steel}" stroke="${steelD}"/>`; break;
+        case 'longbow': s += `<path d="M98 8 C116 30 116 76 98 98" fill="none" stroke="${wood}" stroke-width="3.6"/><line x1="98" y1="8" x2="98" y2="98" stroke="#e8e2d2" stroke-width="1.2"/>`; break;
+        case 'handcrossbow': s += `<rect x="102.6" y="46" width="3.4" height="30" fill="${wood}"/><path d="M92 52 C98 59 110 59 116 52" fill="none" stroke="${steelD}" stroke-width="2.6"/><line x1="92" y1="52" x2="116" y2="52" stroke="#e8e2d2" stroke-width="1"/><rect x="103.4" y="38" width="1.8" height="10" fill="${steelD}"/>`; break;
+        case 'carbine': s += `<rect x="101" y="34" width="5.5" height="34" rx="2" fill="#43484e"/><rect x="102.8" y="22" width="2.6" height="14" fill="${steelD}"/><rect x="99.4" y="62" width="8.4" height="6" fill="${wood}"/><circle cx="103.8" cy="50" r="2.2" fill="#9be08a"/>`; break;
+        case 'lobber': s += `<rect x="99.6" y="18" width="9" height="40" rx="4" fill="#4a4640"/><circle cx="104" cy="64" r="7.5" fill="#5d574e" stroke="#33302b" stroke-width="2"/><rect x="102.4" y="70" width="3.4" height="12" fill="#3c332a"/><circle cx="104" cy="24" r="2.4" fill="#d98a2b"/>`; break;
+        default: s += `<polygon points="103,25 107.5,30 106,75 102,75 100.5,30" fill="${steel}" stroke="${steelD}"/><rect x="98" y="75" width="12" height="4" fill="${steelD}"/><rect x="102.2" y="79" width="3.8" height="9" fill="#3c332a"/>`;
+      }
+      switch (spec.shield) {
+        case 'buckler': s += `<circle cx="23" cy="88" r="10" fill="${steel}" stroke="${steelD}" stroke-width="2"/><circle cx="23" cy="88" r="3.4" fill="${steelD}"/>`; break;
+        case 'round': s += `<circle cx="23" cy="86" r="14" fill="${wood}" stroke="${steelD}" stroke-width="2.5"/><circle cx="23" cy="86" r="4.4" fill="${steel}"/>`; break;
+        case 'kite': s += `<path d="M11 64 h26 v15 c0 11 -6.5 17 -13 22 c-6.5 -5 -13 -11 -13 -22Z" fill="${steel}" stroke="${accent}" stroke-width="2.5"/><circle cx="24" cy="79" r="3.4" fill="${steelD}"/>`; break;
+        case 'tower': s += `<rect x="9" y="58" width="30" height="46" rx="3" fill="${steel}" stroke="${accent}" stroke-width="2.5"/><rect x="21.8" y="64" width="4.4" height="34" fill="${accent}" opacity=".8"/><rect x="13" y="76" width="22" height="4.4" fill="${accent}" opacity=".8"/>`; break;
+        case 'aegis': s += `<polygon points="24,68 38,76 38,92 24,100 10,92 10,76" fill="#76bfe8" opacity=".82" stroke="#3f6d8e" stroke-width="2"/><circle cx="24" cy="84" r="4" fill="#dff3fc"/>`; break;
+      }
+      s += `<circle cx="60" cy="106" r="5" fill="${accent}" stroke="#000000" stroke-opacity=".22"/>`;
+      return s + '</svg>';
+    }
+    const RACES = {
+      human: { name:'Human', cost:0, hp:0, move:0, dex:0, ac:0, attack:0, range:0, note:'Adaptable baseline' },
+      elf: { name:'Elf', cost:2, hp:-2, move:1, dex:2, ac:0, attack:0, range:0, note:'DEX +2 · Move +1 · HP −2' },
+      dwarf: { name:'Dwarf', cost:2, hp:5, move:-1, dex:0, ac:0, attack:0, range:0, note:'HP +5 · Move −1' },
+      orc: { name:'Orc', cost:2, hp:4, move:0, dex:-1, ac:0, attack:1, range:0, note:'HP +4 · ATK +1 · DEX −1' },
+      halfling: { name:'Halfling', cost:2, hp:-1, move:0, dex:2, ac:1, attack:0, range:0, note:'DEX +2 · AC +1 · HP −1' },
+      gnome: { name:'Gnome', cost:2, hp:0, move:0, dex:1, ac:0, attack:0, range:1, note:'DEX +1 · ranged reach +1' },
+      goblin: { name:'Goblin', cost:2, hp:-2, move:1, dex:3, ac:0, attack:0, range:0, note:'DEX +3 · Move +1 · HP −2' },
+      drow: { name:'Drow', cost:4, hp:0, move:0, dex:2, ac:0, attack:1, range:1, note:'DEX +2 · ATK +1 · ranged reach +1' },
+      gnoll: { name:'Gnoll', cost:4, hp:6, move:1, dex:-1, ac:0, attack:1, range:0, note:'HP +6 · ATK +1 · Move +1 · DEX −1' },
+      dragonborn: { name:'Dragonborn', cost:5, hp:4, move:0, dex:0, ac:1, attack:1, range:0, note:'HP +4 · AC +1 · ATK +1' },
+      halfgiant: { name:'Half-Giant', cost:6, hp:10, move:0, dex:-2, ac:0, attack:2, range:0, note:'HP +10 · ATK +2 · DEX −2' },
+      ogre: { name:'Ogre', cost:8, hp:14, move:-1, dex:-2, ac:1, attack:2, range:0, note:'HP +14 · ATK +2 · AC +1 · Move −1 · DEX −2' }
+    };
+    const CLASSES = {
+      fighter: { name:'Fighter', cost:4, hp:4, move:0, dex:0, ac:0, attack:1, range:0, shield:0, note:'HP +4 · ATK +1' },
+      ranger: { name:'Ranger', cost:4, hp:0, move:1, dex:1, ac:0, attack:0, range:1, shield:0, note:'DEX +1 · Move +1 · Range +1' },
+      rogue: { name:'Rogue', cost:4, hp:-2, move:1, dex:2, ac:0, attack:1, range:0, shield:0, note:'DEX +2 · ATK +1 · HP −2' },
+      cleric: { name:'Cleric', cost:5, hp:2, move:0, dex:0, ac:0, attack:0, range:0, shield:0, note:'HP +2 · medkits heal +3' },
+      guardian: { name:'Guardian', cost:5, hp:3, move:0, dex:-1, ac:1, attack:0, range:0, shield:2, note:'HP +3 · AC +1 · Guard +2' },
+      artificer: { name:'Artificer', cost:5, hp:0, move:0, dex:0, ac:0, attack:1, range:0, shield:1, note:'ATK +1 · Guard +1' }
+    };
+    const ARMORS = {
+      cloth: { name:'Battle cloth', cost:1, ac:11, hp:14, move:6, dex:3 },
+      leather: { name:'Leather rig', cost:3, ac:13, hp:16, move:5, dex:3 },
+      scale: { name:'Scale coat', cost:5, ac:15, hp:18, move:4, dex:1 },
+      chain: { name:'Chain harness', cost:6, ac:16, hp:19, move:4, dex:1 },
+      plate: { name:'Plate armor', cost:10, ac:18, hp:23, move:3, dex:0 },
+      exo: { name:'Runic exosuit', cost:14, ac:19, hp:27, move:4, dex:0 },
+      gambeson: { name:'Padded gambeson', cost:2, ac:12, hp:15, move:6, dex:2 },
+      hide: { name:'Hide cuirass', cost:4, ac:14, hp:17, move:5, dex:2 },
+      breastplate: { name:'Breastplate', cost:8, ac:17, hp:21, move:4, dex:0 },
+      dragonscale: { name:'Dragonscale mail', cost:12, ac:19, hp:25, move:4, dex:1 },
+      phaseweave: { name:'Phase weave', cost:16, ac:20, hp:24, move:5, dex:1 }
+    };
+    const SHIELDS = {
+      none:{name:'No shield',cost:0,ac:0,guard:0,move:0}, buckler:{name:'Buckler',cost:2,ac:1,guard:3,move:0},
+      round:{name:'Round shield',cost:3,ac:1,guard:5,move:0},
+      kite:{name:'Kite shield',cost:4,ac:2,guard:6,move:0}, tower:{name:'Tower shield',cost:7,ac:3,guard:9,move:-1},
+      aegis:{name:'Aegis field',cost:9,ac:2,guard:12,move:0}
+    };
+    const WEAPONS = {
+      dagger:{name:'Dagger',cost:2,range:1,count:1,sides:6,bonus:6}, sword:{name:'Longsword',cost:3,range:1,count:1,sides:8,bonus:5},
+      mace:{name:'War mace',cost:4,range:1,count:1,sides:8,bonus:6}, spear:{name:'Shock spear',cost:4,range:2,count:1,sides:8,bonus:5},
+      axe:{name:'Great axe',cost:5,range:1,count:1,sides:12,bonus:4}, bow:{name:'War bow',cost:4,range:6,count:1,sides:8,bonus:5},
+      crossbow:{name:'Heavy crossbow',cost:6,range:7,count:1,sides:10,bonus:5}, rifle:{name:'Arc rifle',cost:7,range:8,count:1,sides:10,bonus:6},
+      scattergun:{name:'Scattergun',cost:8,range:4,count:2,sides:6,bonus:5},
+      rapier:{name:'Rapier',cost:3,range:1,count:1,sides:8,bonus:6}, handcrossbow:{name:'Hand crossbow',cost:3,range:5,count:1,sides:6,bonus:6},
+      warhammer:{name:'Warhammer',cost:5,range:1,count:1,sides:10,bonus:5}, longbow:{name:'Longbow',cost:5,range:8,count:1,sides:8,bonus:5},
+      halberd:{name:'Halberd',cost:6,range:2,count:1,sides:10,bonus:5}, carbine:{name:'Pulse carbine',cost:6,range:7,count:1,sides:8,bonus:6},
+      lobber:{name:'Grenade lobber',cost:9,range:5,count:2,sides:8,bonus:4}
+    };
+    const KITS = {
+      none:{name:'No kit',cost:0}, medkit:{name:'Field medkit',cost:4}, ward:{name:'Ward projector',cost:4},
+      arc:{name:'Arc charge',cost:5}, stim:{name:'Combat stimulants',cost:4}, shieldcell:{name:'Shield cell',cost:4}, smoke:{name:'Smoke charge',cost:3}
+    };
+    /* Colosseum floor: a symmetric grid of pillars plus a broken ring wall around the center dais, with gates on all four sides. */
+    const obstacles = (()=>{ const s=new Set(); [4,9,16,21].forEach(x=>[4,9,16,21].forEach(y=>s.add(`${x},${y}`))); [[10,10],[11,10],[14,10],[15,10],[10,11],[15,11],[10,14],[15,14],[10,15],[11,15],[14,15],[15,15]].forEach(([x,y])=>s.add(`${x},${y}`)); return s; })();
+    const roster=[], rivalRoster=[];
+    let forgeTeam='player';
+    let state=null, pendingMode='attack', aiTimer=null, selectedId=null;
+    let autoMode=false, autoSpeed=1, autoPaused=false, autoFast=false, pendingFn=null;
+    const battleRecords=[]; let recordSeq=0, viewingRecord=null, logFromResult=false;
+    function later(fn,ms){ pendingFn=fn; clearTimeout(aiTimer); if(autoPaused&&autoMode)return; aiTimer=setTimeout(()=>{const f=pendingFn;pendingFn=null;if(f)f();}, autoFast?0:Math.max(30,Math.round(ms/(autoMode?autoSpeed:1)))); }
+    const $=id=>document.getElementById(id);
+    const roll=sides=>Math.floor(Math.random()*sides)+1;
+    const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+    const sumDamage=w=>Array.from({length:w.count},()=>roll(w.sides)).reduce((a,b)=>a+b,0);
+    const totalCost=spec=>BASE_COST+RACES[spec.race].cost+CLASSES[spec.classId].cost+ARMORS[spec.armor].cost+SHIELDS[spec.shield].cost+WEAPONS[spec.weapon].cost+KITS[spec.kit].cost;
+    const listCost=list=>list.reduce((sum,u)=>sum+totalCost(u),0);
+    const rosterCost=()=>listCost(roster);
+    const rivalCost=()=>listCost(rivalRoster);
+    const allPicked=()=>[...roster,...rivalRoster];
+    const activeRoster=()=>forgeTeam==='enemy'?rivalRoster:roster;
+    const activeCost=()=>forgeTeam==='enemy'?rivalCost():rosterCost();
+    const pct=(v,m)=>m?Math.max(0,Math.round(v/m*100)):0;
+
+    function roleFor(spec){ return `${RACES[spec.race].name} ${CLASSES[spec.classId].name}`; }
+    function selectedSpec(){ return {race:$('raceSelect').value,classId:$('classSelect').value,armor:$('armorSelect').value,shield:$('shieldSelect').value,weapon:$('weaponSelect').value,kit:$('kitSelect').value,face:Number($('faceSelect').value)}; }
+    function initFaces(){ $('faceSelect').innerHTML=FACES.map((f,i)=>`<option value="${i}">${String(i+1).padStart(2,'0')} · ${f.name}</option>`).join(''); updateFacePreview(); }
+    function updateFacePreview(){ const i=Number($('faceSelect').value||0); $('facePreview').innerHTML=characterSVG({...selectedSpec(),team:forgeTeam}); $('faceCallsign').textContent=FACES[i].name; }
+    function nextUnusedFace(exclude=[]){ const used=new Set([...allPicked(),...exclude].map(u=>u.face)); const open=FACES.findIndex((_,i)=>!used.has(i)); return open<0?0:open; }
+    function setForgeTeam(team){ forgeTeam=team; $('forgeTeamABtn').classList.toggle('active',team==='player'); $('forgeTeamBBtn').classList.toggle('active',team==='enemy'); if(allPicked().some(u=>u.face===Number($('faceSelect').value))) $('faceSelect').value=String(nextUnusedFace()); updateForge(); }
+
+    function updateForge(){
+      const s=selectedSpec(), r=RACES[s.race], c=CLASSES[s.classId], a=ARMORS[s.armor], sh=SHIELDS[s.shield], w=WEAPONS[s.weapon], k=KITS[s.kit];
+      const pieces=[['Recruit',BASE_COST],[r.name,r.cost],[c.name,c.cost],[a.name,a.cost],[sh.name,sh.cost],[w.name,w.cost],[k.name,k.cost]];
+      $('costBreakdown').innerHTML=pieces.map(([n,cost])=>`<div class="cost-row"><span>${n}</span><span>${cost} SP</span></div>`).join('')+`<div class="mod-note">${r.note}<br>${c.note}</div><div class="cost-row total"><span>UNIT TOTAL</span><span>${totalCost(s)} SP</span></div>`;
+      $('addUnitBtn').textContent=forgeTeam==='enemy'?'Add to Team B':'Add to Team A';
+      $('addUnitBtn').disabled=activeRoster().length>=5||activeCost()+totalCost(s)>100||allPicked().some(u=>u.face===s.face);
+      updateFacePreview();
+    }
+    function renameRoster(){ const names=['Alpha','Bravo','Charlie','Delta','Echo']; roster.forEach((u,i)=>u.name=`Unit ${names[i]}`); rivalRoster.forEach((u,i)=>u.name=`Rival ${names[i]}`); }
+    function rosterCard(u,i,team){
+      const a=ARMORS[u.armor],w=WEAPONS[u.weapon],sh=SHIELDS[u.shield];
+      return `<article class="unit-card"><div class="unit-portrait" role="img" aria-label="Drawn portrait of ${u.name}">${characterSVG({...u,team})}</div><div><strong>${u.name} · ${roleFor(u)}</strong><small>${a.name} · ${sh.name} · ${w.name}<br>AC ${a.ac+sh.ac+RACES[u.race].ac+CLASSES[u.classId].ac} · ${totalCost(u)} SP · ${FACES[u.face].name}</small></div><button class="remove-btn" data-remove-team="${team}" data-remove="${i}" aria-label="Remove ${u.name}">✕</button></article>`;
+    }
+    function renderRoster(){
+      const costA=rosterCost(), costB=rivalCost();
+      $('budgetUsedA').textContent=costA; $('budgetFillA').style.width=`${costA}%`; $('unitCount').textContent=`${roster.length} / 5 UNITS`;
+      $('budgetUsedB').textContent=costB; $('budgetFillB').style.width=`${costB}%`; $('rivalCount').textContent=`${rivalRoster.length} / 5 UNITS`;
+      const ready=roster.length>=2&&rivalRoster.length>=2;
+      $('budgetNote').textContent=ready?'Both sides are set — Auto-battle will field exactly these fighters.':`Auto-battle needs 2–5 per side · Team A ${roster.length}/5 · Team B ${rivalRoster.length}/5`;
+      $('deployBtn').disabled=roster.length<2; $('autoDeployBtn').disabled=!ready;
+      $('unitList').innerHTML=roster.length?roster.map((u,i)=>rosterCard(u,i,'player')).join(''):'<div class="empty-roster">No boots on the field yet. Configure a recruit and add them to Team A.</div>';
+      $('rivalList').innerHTML=rivalRoster.length?rivalRoster.map((u,i)=>rosterCard(u,i,'enemy')).join(''):'<div class="empty-roster">No opponents picked yet. Switch the forge to Team B and add the fighters the second AI will command.</div>';
+      document.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{ const list=btn.dataset.removeTeam==='enemy'?rivalRoster:roster; list.splice(Number(btn.dataset.remove),1); renameRoster(); renderRoster(); });
+      updateForge();
+    }
+    function addUnit(spec=selectedSpec()){
+      const list=activeRoster();
+      if(list.length>=5||activeCost()+totalCost(spec)>100||allPicked().some(u=>u.face===spec.face))return;
+      list.push({...spec,team:forgeTeam,name:''}); renameRoster(); $('faceSelect').value=String(nextUnusedFace()); updateFacePreview(); renderRoster();
+    }
+    function fillSquad(list,team,specs,otherList){
+      list.splice(0); const used=otherList.map(u=>({face:u.face})), placed=[];
+      specs.forEach(s=>{ const face=nextUnusedFace([...used,...placed]); const unit={...s,face,team,name:''}; placed.push(unit); list.push(unit); });
+      renameRoster(); $('faceSelect').value=String(nextUnusedFace()); updateFacePreview(); renderRoster();
+    }
+    function quickBuild(){
+      fillSquad(roster,'player',[
+        {race:'dwarf',classId:'guardian',armor:'plate',shield:'kite',weapon:'sword',kit:'ward'},
+        {race:'elf',classId:'ranger',armor:'leather',shield:'none',weapon:'bow',kit:'medkit'},
+        {race:'dragonborn',classId:'fighter',armor:'breastplate',shield:'buckler',weapon:'halberd',kit:'stim'}
+      ],rivalRoster);
+    }
+    function quickBuildRival(){
+      fillSquad(rivalRoster,'enemy',[
+        {race:'human',classId:'guardian',armor:'chain',shield:'kite',weapon:'sword',kit:'ward'},
+        {race:'gnoll',classId:'fighter',armor:'hide',shield:'buckler',weapon:'axe',kit:'stim'},
+        {race:'goblin',classId:'rogue',armor:'cloth',shield:'round',weapon:'handcrossbow',kit:'smoke'}
+      ],roster);
+    }
+
+    function makeFighter(spec,team,i,x,y){
+      const a=ARMORS[spec.armor],w=WEAPONS[spec.weapon],r=RACES[spec.race],c=CLASSES[spec.classId],sh=SHIELDS[spec.shield];
+      const maxHp=Math.max(8,a.hp+r.hp+c.hp), maxShield=Math.max(0,sh.guard+c.shield);
+      return {id:`${team}-${i}`,team,name:spec.name||(team==='player'?`Unit ${i+1}`:`Hostile ${i+1}`),role:roleFor(spec),race:spec.race,classId:spec.classId,armor:spec.armor,shieldType:spec.shield,weapon:spec.weapon,kit:spec.kit,face:spec.face,
+        ac:a.ac+r.ac+c.ac+sh.ac,maxHp,hp:maxHp,maxShield,shield:maxShield,move:Math.max(2,a.move+r.move+c.move+sh.move),dex:a.dex+r.dex+c.dex,range:w.range+r.range+c.range,damage:w.sides,damageCount:w.count,attackBonus:w.bonus+r.attack+c.attack,x,y,moved:false,acted:false,kitUsed:false,warded:false,initiative:roll(20)+a.dex+r.dex+c.dex};
+    }
+    function buildEnemySquad(count){
+      const t=[
+        {race:'human',classId:'guardian',armor:'chain',shield:'kite',weapon:'sword',kit:'ward'},
+        {race:'gnoll',classId:'fighter',armor:'hide',shield:'buckler',weapon:'axe',kit:'stim'},
+        {race:'drow',classId:'artificer',armor:'leather',shield:'aegis',weapon:'rifle',kit:'shieldcell'},
+        {race:'goblin',classId:'rogue',armor:'cloth',shield:'round',weapon:'handcrossbow',kit:'smoke'},
+        {race:'ogre',classId:'fighter',armor:'scale',shield:'none',weapon:'warhammer',kit:'stim'}
+      ];
+      const ys=[4,9,13,17,22], used=new Set(roster.map(u=>u.face)); return t.slice(0,count).map((s,i)=>{ let face=FACES.findIndex((_,fi)=>!used.has(fi)); if(face<0)face=0; used.add(face); return makeFighter({...s,face},'enemy',i,BOARD_SIZE-2,ys[i]); });
+    }
+    function startBattle(auto=false){
+      clearTimeout(aiTimer); pendingFn=null; autoMode=!!auto; autoPaused=false; autoFast=false; const ys=[4,9,13,17,22];
+      const playerUnits=roster.map((u,i)=>makeFighter(u,'player',i,1,ys[i])); const pickedRivals=rivalRoster.length>=2; const enemyUnits=pickedRivals?rivalRoster.map((u,i)=>makeFighter(u,'enemy',i,BOARD_SIZE-2,ys[i])):buildEnemySquad(roster.length); const units=[...playerUnits,...enemyUnits];
+      const order=units.map(u=>u.id).sort((a,b)=>units.find(u=>u.id===b).initiative-units.find(u=>u.id===a).initiative);
+      state={units,order,turnIndex:0,round:1,logs:[],fullLog:[],finished:false,saved:false,recordId:null,pickedRivals};pendingMode='attack';
+      $('builderScreen').classList.add('hidden');$('battleScreen').classList.remove('hidden');$('resultModal').classList.add('hidden');
+      $('autoBar').classList.toggle('hidden',!autoMode);$('autoPauseBtn').textContent='Pause';$('autoSpeedBtn').textContent=`Speed ${autoSpeed}×`;
+      $('combatLog').innerHTML='<p>No kills yet.</p>';beginTurn();
+    }
+    function currentUnit(){return state?.units.find(u=>u.id===state.order[state.turnIndex]);}
+    function unitAt(x,y){return state.units.find(u=>u.hp>0&&u.x===x&&u.y===y);}
+    function living(team){return state.units.filter(u=>u.team===team&&u.hp>0);}
+    function occupied(x,y,ignoreId){return obstacles.has(`${x},${y}`)||state.units.some(u=>u.hp>0&&u.id!==ignoreId&&u.x===x&&u.y===y);}
+    function log(text,type=''){state.logs.unshift({text,type});state.logs=state.logs.slice(0,16);if(state.fullLog)state.fullLog.push({text,type});$('combatLog').innerHTML=state.logs.map(e=>`<p class="${e.type}">${e.text}</p>`).join('');}
+    function chipsFor(u){
+      const c=[[u.team==='player'?'TEAM A':'TEAM B','']];
+      if(u.hp<=0)c.push(['DOWN','chip-on']);
+      if(u.warded)c.push(['WARDED +2 AC','chip-on']);
+      c.push([u.kit==='none'?'NO KIT':u.kitUsed?'KIT SPENT':'KIT READY',u.kit!=='none'&&!u.kitUsed?'chip-on':'']);
+      c.push([u.moved?'MOVE SPENT':'MOVE READY',u.moved?'':'chip-on']);
+      c.push([u.acted?'ACTION SPENT':'ACTION READY',u.acted?'':'chip-on']);
+      return c.map(([t,cl])=>`<span class="chip ${cl}">${t}</span>`).join('');
+    }
+    function renderInspect(){
+      const el=$('inspectCard'); if(!state){el.innerHTML='';return;}
+      const u=state.units.find(v=>v.id===selectedId)||currentUnit(); if(!u){el.innerHTML='';return;}
+      const w=WEAPONS[u.weapon];
+      el.innerHTML=`<div class="inspect-head"><div class="inspect-avatar">${characterSVG(fighterSpec(u))}</div><div><b class="inspect-name">${u.name}</b><small>${u.role} · ${u.team==='player'?'Team A':'Team B'} · ${FACES[u.face].name}</small></div></div><div class="bar-row"><span>HP</span><div class="bar"><i style="width:${pct(u.hp,u.maxHp)}%"></i></div><b>${u.hp}/${u.maxHp}</b></div><div class="bar-row"><span>GRD</span><div class="bar guard"><i style="width:${pct(u.shield,u.maxShield)}%"></i></div><b>${u.shield}/${u.maxShield}</b></div><div class="inspect-stats"><div><b>${u.ac+(u.warded?2:0)}</b><span>AC</span></div><div><b>${u.move}</b><span>MOVE</span></div><div><b>${u.dex>=0?'+':''}${u.dex}</b><span>DEX</span></div><div><b>${u.initiative}</b><span>INIT</span></div></div><div class="detail-line"><span>Weapon</span><b>${w.name} · ${u.damageCount}d${u.damage} · RNG ${u.range}</b></div><div class="detail-line"><span>Armor</span><b>${ARMORS[u.armor].name}</b></div><div class="detail-line"><span>Shield</span><b>${SHIELDS[u.shieldType].name}</b></div><div class="detail-line"><span>Kit</span><b>${KITS[u.kit].name}${u.kit!=='none'?(u.kitUsed?' · spent':' · ready'):''}</b></div><div class="chips">${chipsFor(u)}</div>`;
+    }
+    function beginTurn(){
+      if(state.finished)return;let u=currentUnit();if(!u||u.hp<=0){advanceTurn();return;}u.moved=false;u.acted=false;u.warded=false;pendingMode='attack';selectedId=u.id;$('roundTitle').textContent=`Round ${state.round}`;renderBattle();
+      if(u.team==='enemy'||autoMode){$('turnHint').textContent=autoMode?`Auto battle — ${u.name} is acting. Tap any soldier to inspect them.`:`${u.name} is calculating a move…`;later(aiTakeTurn,autoMode?650:420);}else $('turnHint').textContent=`${u.name}: tap a highlighted tile to move, or an outlined enemy to attack.`;
+    }
+    function advanceTurn(){if(checkEnd())return;let tries=0;do{state.turnIndex++;if(state.turnIndex>=state.order.length){state.turnIndex=0;state.round++;}tries++;}while(currentUnit().hp<=0&&tries<=state.order.length);if(state.round>60){finishDecision();return;}beginTurn();}
+    function reachableTiles(u){
+      if(u.moved)return new Set();const seen=new Map([[`${u.x},${u.y}`,0]]),q=[[u.x,u.y]];
+      while(q.length){const[x,y]=q.shift(),d=seen.get(`${x},${y}`);if(d>=u.move)continue;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const nx=x+dx,ny=y+dy,key=`${nx},${ny}`;if(nx<0||nx>=BOARD_SIZE||ny<0||ny>=BOARD_SIZE||seen.has(key)||occupied(nx,ny,u.id))return;seen.set(key,d+1);q.push([nx,ny]);});}seen.delete(`${u.x},${u.y}`);return new Set(seen.keys());
+    }
+    function targetableIds(u,range=u.range){if(u.acted)return new Set();return new Set(state.units.filter(v=>v.hp>0&&v.team!==u.team&&dist(u,v)<=range).map(v=>v.id));}
+    function renderBattle(){
+      const u=currentUnit(),playerTurn=u?.team==='player'&&!autoMode&&!state.finished,reach=playerTurn?reachableTiles(u):new Set(),targets=playerTurn?targetableIds(u,pendingMode==='arc'?5:u.range):new Set();let tiles='';
+      for(let y=0;y<BOARD_SIZE;y++)for(let x=0;x<BOARD_SIZE;x++){const f=unitAt(x,y),key=`${x},${y}`,classes=['tile'];if((x+y)%2)classes.push('dark');if(obstacles.has(key))classes.push('obstacle');if(reach.has(key))classes.push('reachable');if(f&&targets.has(f.id))classes.push('targetable');if(f?.id===u?.id)classes.push('selected');if(f&&f.id===selectedId&&f.id!==u?.id)classes.push('inspected');const token=f?`<span class="unit-token ${f.team==='enemy'?'enemy':''} ${f.id===u?.id?'current':''}" role="img" aria-label="${f.name}">${characterSVG(fighterSpec(f))}</span>${f.maxShield?`<span class="shield-pip"><i style="width:${Math.max(0,f.shield/f.maxShield*100)}%"></i></span>`:''}<span class="hp-pip"><i style="width:${Math.max(0,f.hp/f.maxHp*100)}%"></i></span>`:'';tiles+=`<button class="${classes.join(' ')}" data-x="${x}" data-y="${y}" role="gridcell" aria-label="${f?`${f.name}, ${f.hp} hit points, ${f.shield} shield`:obstacles.has(key)?'Blocked terrain':`Tile ${x+1}, row ${ROW_LETTERS[y]}`}">${token}</button>`;}
+      $('board').innerHTML=tiles;$('board').querySelectorAll('.tile').forEach(t=>t.onclick=()=>handleTile(Number(t.dataset.x),Number(t.dataset.y)));
+      $('turnOrder').innerHTML=state.order.map((id,i)=>{const v=state.units.find(q=>q.id===id);return `<div class="turn-chip ${i===state.turnIndex?'active':''} ${v.hp<=0?'dead':''} ${v.id===selectedId?'sel':''}" data-chip="${i}"><span class="turn-team ${v.team==='enemy'?'enemy':''}"></span><span>${v.name.replace('Unit ','A · ').replace('Rival ','B · ').replace('Hostile ','B · ')}</span><span class="turn-init">${v.initiative}</span></div>`;}).join('');
+      $('turnOrder').querySelectorAll('[data-chip]').forEach(chip=>chip.onclick=()=>{selectedId=state.order[Number(chip.dataset.chip)];renderBattle();});
+      $('activeCard').className=`active-card ${u?.team==='enemy'?'enemy-turn':''}`;$('activeCard').innerHTML=u?`<div class="active-meta"><span class="active-name">${u.name}</span><span class="active-role">${u.role}</span></div><div class="ac-bars"><div class="bar-row"><span>HP</span><div class="bar"><i style="width:${pct(u.hp,u.maxHp)}%"></i></div><b>${u.hp}/${u.maxHp}</b></div><div class="bar-row"><span>GRD</span><div class="bar guard"><i style="width:${pct(u.shield,u.maxShield)}%"></i></div><b>${u.shield}/${u.maxShield}</b></div></div><div class="stat-grid"><div class="stat"><b>${u.ac+(u.warded?2:0)}</b><span>AC</span></div><div class="stat"><b>${u.move}</b><span>MOVE</span></div><div class="stat"><b>${u.range}</b><span>RANGE</span></div><div class="stat"><b>${u.initiative}</b><span>INIT</span></div></div><div class="equip-line">${WEAPONS[u.weapon].name} · ${u.damageCount}d${u.damage} · ATK +${u.attackBonus}</div><div class="chips">${chipsFor(u)}</div>`:'';
+      renderInspect();
+      const disabled=!playerTurn;$('attackBtn').disabled=disabled||u.acted;$('attackBtn').classList.toggle('active',pendingMode==='attack'&&playerTurn);$('kitBtn').disabled=disabled||u.acted||u.kit==='none'||u.kitUsed;$('kitHelp').textContent=u?(u.kitUsed?'Already spent':KITS[u.kit].name):'';$('kitBtn').classList.toggle('active',pendingMode==='arc'&&playerTurn);$('endTurnBtn').disabled=disabled;$('mobileStatus').textContent=u?`${u.name} · ${u.moved?'Move spent':u.move+' tiles'} · ${u.acted?'Action spent':'Action ready'}`:'';
+    }
+    function handleTile(x,y){if(!state||state.finished)return;const target=unitAt(x,y);if(target)selectedId=target.id;const a=currentUnit();if(!a||a.team!=='player'||autoMode){if(target)renderBattle();return;}const range=pendingMode==='arc'?5:a.range;if(target&&target.team==='enemy'&&!a.acted&&dist(a,target)<=range){attack(a,target,pendingMode==='arc');return;}if(target){renderBattle();return;}if(reachableTiles(a).has(`${x},${y}`)){a.x=x;a.y=y;a.moved=true;selectedId=a.id;renderBattle();}}
+    function applyDamage(defender,damage){const absorbed=Math.min(defender.shield,damage);defender.shield-=absorbed;defender.hp=Math.max(0,defender.hp-(damage-absorbed));return absorbed;}
+    function attack(a,d,arc=false){
+      if(a.acted||d.hp<=0)return;selectedId=d.id;const w=WEAPONS[a.weapon],d20=roll(20),bonus=arc?6:a.attackBonus,total=d20+bonus,targetAc=d.ac+(d.warded?2:0);a.acted=true;if(arc)a.kitUsed=true;
+      if(d20===20||total>=targetAc){const raw=arc?roll(12)+2:sumDamage(w)+(d20===20?sumDamage(w):0)+2;applyDamage(d,raw);if(d.hp<=0)log(`${a.name} killed ${d.name}.`,a.team==='player'?'good':'bad');}pendingMode='attack';renderBattle();if(checkEnd())return;if(a.team==='enemy'||autoMode)later(advanceTurn,360);
+    }
+    function useKit(){
+      const u=currentUnit();if(!u||u.team!=='player'||u.acted||u.kitUsed||u.kit==='none')return;if(u.kit==='arc'){pendingMode='arc';$('turnHint').textContent=`${u.name}: tap an enemy within 5 tiles.`;renderBattle();return;}u.acted=true;u.kitUsed=true;
+      if(u.kit==='medkit'){const amount=roll(8)+3+(u.classId==='cleric'?3:0);u.hp=Math.min(u.maxHp,u.hp+amount);}
+      if(u.kit==='ward'){u.warded=true;}
+      if(u.kit==='stim'){u.moved=false;u.move+=2;}
+      if(u.kit==='shieldcell'){u.shield=Math.min(u.maxShield,u.shield+8);}
+      if(u.kit==='smoke'){u.warded=true;u.moved=false;}renderBattle();
+    }
+    function aiTakeTurn(){
+      const e=currentUnit();if(!e||e.hp<=0||state.finished)return;const foeTeam=e.team==='player'?'enemy':'player';let foes=living(foeTeam).sort((a,b)=>dist(e,a)-dist(e,b)),target=foes[0];if(!target)return;
+      if(e.kit==='medkit'&&!e.kitUsed&&e.hp<=e.maxHp/2){e.kitUsed=true;e.acted=true;const amount=roll(8)+3+(e.classId==='cleric'?3:0);e.hp=Math.min(e.maxHp,e.hp+amount);renderBattle();later(advanceTurn,350);return;}
+      if(dist(e,target)>e.range){const options=[...reachableTiles(e)].map(k=>{const[x,y]=k.split(',').map(Number);return{x,y};}).sort((a,b)=>dist(a,target)-dist(b,target));if(options[0]){e.x=options[0].x;e.y=options[0].y;e.moved=true;renderBattle();}}
+      target=living(foeTeam).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(target&&dist(e,target)<=e.range)later(()=>attack(e,target,false),300);else later(advanceTurn,350);
+    }
+    function finishBattle(headline,text,result){
+      state.finished=true;clearTimeout(aiTimer);pendingFn=null;autoFast=false;autoPaused=false;
+      $('resultTitle').textContent=headline;$('resultText').textContent=text;$('resultModal').classList.remove('hidden');saveRecord(result);
+    }
+    function checkEnd(){const allies=living('player'),enemies=living('enemy');if(allies.length&&enemies.length)return false;const victory=allies.length>0;finishBattle(victory?'Victory':'Squad lost',victory?`${allies.length} of ${state.units.filter(u=>u.team==='player').length} Team A units survived ${state.round} rounds.`:`Team B held the colosseum after ${state.round} rounds.`,victory?'Victory':'Defeat');return true;}
+    function finishDecision(){
+      const frac=t=>{const us=state.units.filter(u=>u.team===t);const mx=us.reduce((s,u)=>s+u.maxHp,0);return mx?us.reduce((s,u)=>s+Math.max(0,u.hp),0)/mx:0;};
+      const pf=frac('player'),ef=frac('enemy'),victory=pf>=ef;
+      finishBattle(victory?'Victory — judges\u2019 decision':'Lost — judges\u2019 decision',`Sixty rounds with no winner, so the judges score remaining strength: Team A ${Math.round(pf*100)}%, Team B ${Math.round(ef*100)}%.`,victory?'Victory (decision)':'Defeat (decision)');
+    }
+    function saveRecord(result){
+      if(!state||state.saved)return;state.saved=true;const p=state.units.filter(u=>u.team==='player'),e=state.units.filter(u=>u.team==='enemy');
+      const rec={id:++recordSeq,when:new Date(),mode:autoMode?(state.pickedRivals?'Auto battle · picked squads':'Auto battle'):(state.pickedRivals?'Commanded · picked Team B':'Commanded'),result,rounds:state.round,playerAlive:p.filter(u=>u.hp>0).length,playerTotal:p.length,enemyAlive:e.filter(u=>u.hp>0).length,enemyTotal:e.length,lines:state.fullLog.slice()};
+      state.recordId=rec.id;battleRecords.unshift(rec);renderRecords();
+    }
+    function returnToBuilder(){clearTimeout(aiTimer);pendingFn=null;if(state&&!state.saved)saveRecord('Retreated');state=null;autoMode=false;autoFast=false;autoPaused=false;$('resultModal').classList.add('hidden');$('logModal').classList.add('hidden');$('battleScreen').classList.add('hidden');$('autoBar').classList.add('hidden');$('builderScreen').classList.remove('hidden');window.scrollTo(0,0);}
+
+    ['raceSelect','classSelect','armorSelect','shieldSelect','weaponSelect','kitSelect'].forEach(id=>$(id).addEventListener('change',updateForge));
+    $('faceSelect').addEventListener('change',()=>{updateFacePreview();updateForge();});$('addUnitBtn').onclick=()=>addUnit();$('quickBuildBtn').onclick=quickBuild;$('quickBuildRivalBtn').onclick=quickBuildRival;$('forgeTeamABtn').onclick=()=>setForgeTeam('player');$('forgeTeamBBtn').onclick=()=>setForgeTeam('enemy');$('deployBtn').onclick=()=>startBattle(false);$('autoDeployBtn').onclick=()=>startBattle(true);$('retreatBtn').onclick=returnToBuilder;$('rebuildBtn').onclick=returnToBuilder;$('rematchBtn').onclick=()=>startBattle(autoMode);$('attackBtn').onclick=()=>{pendingMode='attack';renderBattle();};$('kitBtn').onclick=useKit;$('endTurnBtn').onclick=()=>{const u=currentUnit();if(u?.team==='player'&&!autoMode)advanceTurn();};
+    function renderRecords(){
+      $('recordCount').textContent=`${battleRecords.length} SAVED`;
+      $('recordList').innerHTML=battleRecords.length?battleRecords.map(r=>`<article class="record-row"><div><strong>Battle ${r.id} — ${r.result}</strong><small>${r.mode} · ${r.rounds} round${r.rounds===1?'':'s'} · Team A ${r.playerAlive}/${r.playerTotal} standing · Team B ${r.enemyAlive}/${r.enemyTotal} · ${r.when.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></div><div class="record-actions"><button class="secondary mini" data-view="${r.id}">View log</button><button class="secondary mini" data-dl="${r.id}">Download</button></div></article>`).join(''):'<div class="empty-roster">No battles recorded yet. Every finished or retreated battle lands here with its kill log — who fell, and who dropped them.</div>';
+      $('recordList').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const r=battleRecords.find(x=>x.id===Number(b.dataset.view));if(r)openLog(r,false);});
+      $('recordList').querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{const r=battleRecords.find(x=>x.id===Number(b.dataset.dl));if(r)downloadRecord(r);});
+    }
+    function recordText(r){return [`SQUADFORGE — BATTLE ${r.id}`,`${r.mode} · ${r.result} · ${r.rounds} rounds · ${r.when.toLocaleString()}`,`Team A standing: ${r.playerAlive}/${r.playerTotal} · Team B standing: ${r.enemyAlive}/${r.enemyTotal}`,'',...r.lines.map(l=>l.text)].join('\n');}
+    function downloadRecord(r){const blob=new Blob([recordText(r)],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`squadforge-battle-${r.id}.txt`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+    function openLog(r,fromResult){viewingRecord=r;logFromResult=!!fromResult;$('logTitle').textContent=`Battle ${r.id} — ${r.result}`;$('logMeta').textContent=`${r.mode} · ${r.rounds} rounds · ${r.when.toLocaleString()}`;$('logBody').innerHTML=r.lines.length?r.lines.map(l=>`<p class="${l.type}">${l.text}</p>`).join(''):'<p>No kills in this battle.</p>';$('logModal').classList.remove('hidden');}
+    $('viewLogBtn').onclick=()=>{const r=battleRecords.find(x=>x.id===(state&&state.recordId));if(!r)return;$('resultModal').classList.add('hidden');openLog(r,true);};
+    $('logCloseBtn').onclick=()=>{$('logModal').classList.add('hidden');if(logFromResult){logFromResult=false;returnToBuilder();}};
+    $('logDownloadBtn').onclick=()=>{if(viewingRecord)downloadRecord(viewingRecord);};
+    $('autoPauseBtn').onclick=()=>{if(!autoMode||!state||state.finished)return;autoPaused=!autoPaused;$('autoPauseBtn').textContent=autoPaused?'Resume':'Pause';if(autoPaused)clearTimeout(aiTimer);else if(pendingFn){const f=pendingFn;pendingFn=null;aiTimer=setTimeout(f,Math.max(40,Math.round(300/autoSpeed)));}};
+    $('autoSpeedBtn').onclick=()=>{autoSpeed=autoSpeed===1?2:autoSpeed===2?4:1;$('autoSpeedBtn').textContent=`Speed ${autoSpeed}×`;};
+    $('autoSkipBtn').onclick=()=>{if(!autoMode||!state||state.finished)return;autoFast=true;autoPaused=false;$('autoPauseBtn').textContent='Pause';if(pendingFn){const f=pendingFn;pendingFn=null;f();}};
+    $('rowLabels').innerHTML=ROW_LETTERS.split('').map(l=>`<span>${l}</span>`).join('');
+    initFaces();updateForge();renderRoster();renderRecords();
+  </script>
+</body>
+</html>
