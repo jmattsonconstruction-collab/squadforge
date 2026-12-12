@@ -898,11 +898,105 @@
       if(u.kit==='shieldcell'){u.shield=Math.min(u.maxShield,u.shield+8);}
       if(u.kit==='smoke'){u.warded=true;u.moved=false;}renderBattle();
     }
+    /* AI brain (2026-12-12): one tactician drives enemy turns and both
+       sides of Auto-battle. Scores targets (kill shots, focus fire on the
+       wounded, threat), scores tiles (can I hit from here, preferred range
+       band, exposure to return fire, retreat when hurt), and spends kits
+       when survival beats attacking. Dice stay honest: attack() rolls. */
+    const aiAvgDamage=u=>{const w=WEAPONS[u.weapon];return w.count*(w.sides+1)/2+2;};
+    const aiHitChance=(a,d,bonus=a.attackBonus)=>Math.min(.95,Math.max(.05,(21-(d.ac+(d.warded?2:0)-bonus))/20));
+    const aiThreat=u=>aiAvgDamage(u)*Math.min(1,.35+u.attackBonus/20);
+    function aiTargetScore(e,t){
+      const pool=t.hp+t.shield, exp=aiAvgDamage(e)*aiHitChance(e,t);
+      let score=exp*2;                                  // expected damage dealt
+      if(pool<=aiAvgDamage(e)*1.15)score+=26;           // likely kill: take it
+      else if(pool<=aiAvgDamage(e)*2.2)score+=9;        // two-hit kill setup
+      score+=(1-t.hp/t.maxHp)*11;                       // focus the wounded
+      score+=aiThreat(t)*.85;                           // silence big guns first
+      if(t.range>=4)score+=3.5;                         // ranged foes are priority
+      if(t.kit==='medkit'&&!t.kitUsed)score+=2.5;       // healers don't get to reset
+      score-=Math.max(0,dist(e,t)-e.range)*1.15;        // prefer reachable targets
+      score-=Math.max(0,t.ac-15)*.7;                    // don't bang on plate
+      return score;
+    }
+    function aiExposure(e,x,y,foes){
+      let danger=0;
+      for(const f of foes){
+        const d=Math.abs(f.x-x)+Math.abs(f.y-y);
+        if(d<=f.range)danger+=aiThreat(f)*1.25;                    // can hit me now
+        else if(d<=f.range+f.move)danger+=aiThreat(f)*.55;         // can reach me next turn
+        if(f.range<=2&&d<=2)danger+=2.2;                           // melee in my face
+      }
+      return danger;
+    }
+    function aiTileScore(e,x,y,target,foes){
+      const d=Math.abs(target.x-x)+Math.abs(target.y-y), ranged=e.range>=4;
+      let score=0;
+      if(d<=e.range)score+=34;                                     // shooting position
+      else score-= (d-e.range)*(state.round>25?6.5:4.2);                                // close the gap
+      if(ranged){                                                  // kite: keep the band
+        const nearestMelee=Math.min(...foes.filter(f=>f.range<=2).map(f=>Math.abs(f.x-x)+Math.abs(f.y-y)),99);
+        if(nearestMelee<=2)score-=13; else if(nearestMelee===3)score-=4;
+        if(d>=3&&d<=e.range)score+=5;
+      }else if(d<=2)score+=4;                                      // melee wants contact
+      const hurt=1-e.hp/e.maxHp;
+      score-=aiExposure(e,x,y,foes)*(.55+hurt*1.5)*(state.round>25?.4:1); // late rounds: stop dancing, finish it                // hurt units value cover
+      if(e.hp<=e.maxHp*.35)score+=Math.min(10,Math.min(...foes.map(f=>Math.abs(f.x-x)+Math.abs(f.y-y)))*1.1); // retreat
+      const allies=living(e.team).filter(a=>a.id!==e.id);
+      if(allies.some(a=>Math.abs(a.x-x)+Math.abs(a.y-y)<=2))score+=1.6; // stay with the squad
+      if(x===e.x&&y===e.y)score+=1.2;                              // don't shuffle for nothing
+      return score;
+    }
+    function aiBestTile(e,target,foes){
+      const tiles=[{x:e.x,y:e.y},...[...reachableTiles(e)].map(k=>{const[x,y]=k.split(',').map(Number);return{x,y};})];
+      let best=tiles[0],bestScore=-1e9;
+      for(const t of tiles){const sc=aiTileScore(e,t.x,t.y,target,foes);if(sc>bestScore){bestScore=sc;best=t;}}
+      return best;
+    }
+    function aiUseKit(e,kind){
+      e.kitUsed=true;e.acted=true;
+      if(kind==='medkit'){const amount=roll(8)+3+(e.classId==='cleric'?3:0);e.hp=Math.min(e.maxHp,e.hp+amount);log(`${e.name} patches up for ${amount}.`,e.team==='player'?'good':'bad');}
+      if(kind==='ward'){e.warded=true;log(`${e.name} raises a ward.`,e.team==='player'?'good':'bad');}
+      if(kind==='smoke'){e.warded=true;log(`${e.name} pops smoke and falls back.`,e.team==='player'?'good':'bad');}
+      if(kind==='shieldcell'){e.shield=Math.min(e.maxShield,e.shield+8);log(`${e.name} slams a shield cell home.`,e.team==='player'?'good':'bad');}
+      renderBattle();later(advanceTurn,380);
+    }
     function aiTakeTurn(){
-      const e=currentUnit();if(!e||e.hp<=0||state.finished)return;const foeTeam=e.team==='player'?'enemy':'player';let foes=living(foeTeam).sort((a,b)=>dist(e,a)-dist(e,b)),target=foes[0];if(!target)return;
-      if(e.kit==='medkit'&&!e.kitUsed&&e.hp<=e.maxHp/2){e.kitUsed=true;e.acted=true;const amount=roll(8)+3+(e.classId==='cleric'?3:0);e.hp=Math.min(e.maxHp,e.hp+amount);renderBattle();later(advanceTurn,350);return;}
-      if(dist(e,target)>e.range){const options=[...reachableTiles(e)].map(k=>{const[x,y]=k.split(',').map(Number);return{x,y};}).sort((a,b)=>dist(a,target)-dist(b,target));if(options[0]){e.x=options[0].x;e.y=options[0].y;e.moved=true;renderBattle();}}
-      target=living(foeTeam).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(target&&dist(e,target)<=e.range)later(()=>attack(e,target,false),300);else later(advanceTurn,350);
+      const e=currentUnit();if(!e||e.hp<=0||state.finished)return;
+      const foeTeam=e.team==='player'?'enemy':'player', foes=living(foeTeam);
+      if(!foes.length)return;
+      const target=[...foes].sort((a,b)=>aiTargetScore(e,b)-aiTargetScore(e,a))[0];
+      const exposure=aiExposure(e,e.x,e.y,foes), hpFrac=e.hp/e.maxHp;
+      /* Survival first: heal / ward / smoke / shield when hurt and exposed,
+         unless a kill shot is sitting right there. */
+      const killShot=dist(e,target)<=e.range&&(target.hp+target.shield)<=aiAvgDamage(e)*1.15;
+      if(!e.kitUsed&&!killShot){
+        if(e.kit==='medkit'&&hpFrac<=.55&&(exposure>4||hpFrac<=.35))return aiUseKit(e,'medkit');
+        if(e.kit==='shieldcell'&&e.maxShield>0&&e.shield<=2&&hpFrac<=.7&&exposure>5)return aiUseKit(e,'shieldcell');
+        if((e.kit==='ward'||e.kit==='smoke')&&hpFrac<=.4&&exposure>6)return aiUseKit(e,e.kit);
+      }
+      /* Stim: spend it when it turns "can't reach" into a shooting position. */
+      let tile=aiBestTile(e,target,foes);
+      const canHitFrom=t=>Math.abs(target.x-t.x)+Math.abs(target.y-t.y)<=e.range;
+      if(!canHitFrom(tile)&&e.kit==='stim'&&!e.kitUsed){
+        e.kitUsed=true;e.move+=2;e.moved=false;
+        log(`${e.name} jacks stims and surges forward.`,e.team==='player'?'good':'bad');
+        tile=aiBestTile(e,target,foes);
+      }
+      if(tile.x!==e.x||tile.y!==e.y){e.x=tile.x;e.y=tile.y;e.moved=true;renderBattle();}
+      /* Re-pick after moving: somebody juicier may be in range now. */
+      const inRange=foes.filter(f=>dist(e,f)<=e.range);
+      const arcTargets=!e.kitUsed&&e.kit==='arc'?foes.filter(f=>dist(e,f)<=5):[];
+      const arcPick=arcTargets.sort((a,b)=>aiTargetScore(e,b)-aiTargetScore(e,a))[0];
+      const shootPick=inRange.sort((a,b)=>aiTargetScore(e,b)-aiTargetScore(e,a))[0];
+      /* Arc charge: flat +6 to hit, 1d12+2 — spend it on a kill or a hard target. */
+      if(arcPick&&(!shootPick||(arcPick.hp+arcPick.shield)<=8.5||aiHitChance(e,arcPick)<.45)){
+        later(()=>attack(e,arcPick,true),320);return;
+      }
+      if(shootPick){later(()=>attack(e,shootPick,false),320);return;}
+      /* Nothing to hit: ward up if we have it and they're coming, else hold. */
+      if(!e.kitUsed&&(e.kit==='ward'||e.kit==='smoke')&&exposure>7)return aiUseKit(e,e.kit);
+      later(advanceTurn,360);
     }
     function finishBattle(headline,text,result){
       state.finished=true;clearTimeout(aiTimer);pendingFn=null;autoFast=false;autoPaused=false;
